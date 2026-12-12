@@ -10,7 +10,7 @@ baseline from the public board.
 ## Running
 
 ```bash
-uv sync                       # pinned environment (see pyproject.toml + uv.lock)
+python -m pip install -r requirements.txt  # Python 3.11, Linux
 python -m eval.run --seed 7   # writes pre_registration.json, then runs
 python -m eval.aggregate      # bootstraps CIs and writes data/results/leaderboard.json
 ```

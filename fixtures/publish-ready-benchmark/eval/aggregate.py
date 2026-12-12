@@ -9,6 +9,13 @@ configs. A completeness gate blocks a partial board.
 import json
 import random
 from collections import defaultdict
+from pathlib import Path
+from statistics import mean
+
+from eval.pre_registration import canonical_corpus_hash
+from eval.resume import RESULTS, write_json
+from eval.scoring import krippendorff_alpha, length_bias_slope, same_lab_recompute
+from scripts.publish import write_gap_table, write_same_lab_table
 
 NULL_AGENT = "null-agent"
 BOOTSTRAP_SEED = 1234
@@ -29,7 +36,7 @@ def exclude_non_contestants(rows):
 
 def bootstrap_ci(scenario_scores, seed=BOOTSTRAP_SEED, b=BOOTSTRAP_B):
     rng = random.Random(seed)                       # fixed seed
-    ids = list(scenario_scores.keys())
+    ids = sorted(scenario_scores)
     means = []
     for _ in range(b):
         draw = [scenario_scores[rng.choice(ids)] for _ in ids]  # resample SCENARIOS
@@ -47,29 +54,34 @@ def pass_hat_k(per_scenario_success, k):
 def rank_bands(board):
     # Cluster models whose CIs overlap into the same band (multiple-comparison
     # guard): a strict 1-2-3 order is not published when CIs overlap.
-    ordered = sorted(board.items(), key=lambda kv: kv[1]["score"], reverse=True)
-    bands, band = [], []
-    for name, cell in ordered:
-        if band and cell["ci_high"] < band[-1][1]["ci_low"]:
-            bands.append(band)
-            band = []
-        band.append((name, cell))
-    if band:
-        bands.append(band)
-    return [[n for n, _ in b] for b in bands]
+    # Sweep intervals so a wide CI can bridge two narrower ones. Looking
+    # only at adjacent scores can put overlapping intervals in different bands.
+    bands = []
+    low = None
+    for name in sorted(board, key=lambda m: (-board[m]["ci_high"], m)):
+        cell = board[name]
+        if low is None or cell["ci_high"] < low:
+            bands.append([])
+            low = cell["ci_low"]
+        low = min(low, cell["ci_low"])
+        bands[-1].append(name)
+    return [sorted(band, key=lambda m: (-board[m]["score"], m)) for band in bands]
 
 
 def aggregate(rows):
-    rows = exclude_non_contestants(rows)
-    by_model = defaultdict(dict)
-    for r in rows:
-        by_model[r["model"]][r["scenario_id"]] = r["score"]
+    by_model = defaultdict(lambda: defaultdict(list))
+    for row in exclude_non_contestants(rows):
+        by_model[row["model"]][row["scenario_id"]].append(row["score"])
     board = {}
-    for model, scen in by_model.items():
-        # MACRO aggregation: mean over per-scenario means (stated in methodology).
+    for model, samples in by_model.items():
+        # Give each scenario one vote regardless of repeat count.
+        scen = {key: mean(values) for key, values in samples.items()}
+        low, high = bootstrap_ci(scen)
         board[model] = {
-            "score": sum(scen.values()) / len(scen),
-            **dict(zip(("ci_low", "ci_high"), bootstrap_ci(scen))),
+            "score": mean(scen.values()),
+            "ci_low": low,
+            "ci_high": high,
+            "pass_hat_2": pass_hat_k(list(scen.values()), 2),
         }
     return board
 
@@ -82,13 +94,28 @@ def assert_complete(board):
 
 
 def main():
-    rows = json.load(open("data/results/rows.json"))
+    registration = json.loads(Path("pre_registration.json").read_text())
+    corpus = json.loads(Path("data/public/scenarios.json").read_text())
+    if canonical_corpus_hash(corpus) != registration["corpus_sha256"]:
+        raise SystemExit("public corpus changed since pre-registration")
+    rows = exclude_non_contestants(json.loads((RESULTS / "rows.json").read_text()))
+    if any(r.get("run_id") != registration["run_id"] for r in rows):
+        raise SystemExit("rows belong to a different run")
+    expected = {(model, s["id"]) for model in EXPECTED_MODELS for s in corpus}
+    if {(r["model"], r["scenario_id"]) for r in rows} != expected:
+        raise SystemExit("unexpected or missing model/scenario pairs")
     board = aggregate(rows)
-    assert_complete(board)                 # gate before publish
-    out = {"leaderboard": board, "bands": rank_bands(board)}
-    json.dump(out, open("data/results/leaderboard.json", "w"), indent=2)
-    # Public-vs-sequestered gap + same-lab tables are written here too when a
-    # sequestered run is present (see scripts/publish.py).
+    assert_complete(board)
+    archive = RESULTS / "runs" / registration["run_id"]
+    private = json.loads((archive / "checkpoint.json").read_text())["private_means"]
+    if registration["sequestered_split"] and set(private) != EXPECTED_MODELS:
+        raise SystemExit("incomplete sequestered scores")
+    scores = [[r["scores"][j]["mean"] for j in registration["judge_panel"]] for r in rows]
+    out = {"leaderboard": board, "bands": rank_bands(board), "run_id": registration["run_id"],
+           "alpha": krippendorff_alpha(scores), "length_bias": length_bias_slope(rows)}
+    write_same_lab_table(same_lab_recompute(aggregate, rows))
+    write_gap_table(board, {m: {"score": score} for m, score in private.items()})
+    write_json(RESULTS / "leaderboard.json", out)
 
 
 if __name__ == "__main__":

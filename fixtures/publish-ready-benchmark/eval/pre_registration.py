@@ -9,14 +9,17 @@ import hashlib
 import json
 import time
 from pathlib import Path
+from uuid import uuid4
 
-JUDGE_PANEL = ["acme-judge-1", "neutral-judge-b", "neutral-judge-c"]
+from eval.scoring import JUDGE_PANEL, RUBRIC_CRITERIA
+from eval.resume import write_json
+
 TEMPERATURES = {"contestant": 0.0, "judge": 0.0}
 
 
 def canonical_corpus_hash(scenarios):
     # Whole-corpus hash: sha256 over the canonically serialized set. Adding,
-    # dropping, or reordering a scenario changes the digest.
+    # dropping, or editing a scenario changes the digest. Order is normalized.
     blob = json.dumps(sorted(scenarios, key=lambda s: s["id"]), sort_keys=True).encode()
     return hashlib.sha256(blob).hexdigest()
 
@@ -24,14 +27,14 @@ def canonical_corpus_hash(scenarios):
 def sequestered_block(split_dir):
     # The sequestered split (holdout) is recorded as hash + count ONLY.
     # No scenario IDs, no per-scenario index — unlike the public set.
-    scenarios = json.load(open(Path(split_dir) / "scenarios.json"))
-    blob = json.dumps(sorted(scenarios, key=lambda s: s["id"]), sort_keys=True).encode()
-    return {"sha256": hashlib.sha256(blob).hexdigest(), "n_scenarios": len(scenarios)}
+    scenarios = json.loads((Path(split_dir) / "scenarios.json").read_text())
+    return {"sha256": canonical_corpus_hash(scenarios), "n_scenarios": len(scenarios)}
 
 
 def write_pre_registration(models, public_scenarios, split_dir, seed, path):
     prereg = {
-        "run_id": f"run-{int(time.time())}",
+        "run_id": f"run-{uuid4().hex}",
+        "criteria": RUBRIC_CRITERIA,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "models_under_test": models,
         "corpus_sha256": canonical_corpus_hash(public_scenarios),
@@ -43,5 +46,15 @@ def write_pre_registration(models, public_scenarios, split_dir, seed, path):
         # silently re-run; a correction is a new dated run linked by run_id.
         "correction_policy": "append-only",
     }
-    Path(path).write_text(json.dumps(prereg, indent=2, sort_keys=True))
+    path = Path(path)
+    if path.exists():
+        previous = json.loads(path.read_text())
+        if all(previous.get(k) == v for k, v in prereg.items()
+               if k not in {"run_id", "timestamp"}):
+            return previous
+    history = Path("data/results/runs") / prereg["run_id"]
+    history.mkdir(parents=True)
+    payload = json.dumps(prereg, indent=2, sort_keys=True)
+    (history / "pre_registration.json").write_text(payload)
+    write_json(path, prereg)
     return prereg

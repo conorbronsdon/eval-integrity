@@ -6,9 +6,9 @@ methodology names is left unwired. A guard asserts no publish path is gitignored
 before committing (a gitignored path would kill `git add` and ship nothing).
 """
 
-import json
 import subprocess
-from pathlib import Path
+
+from eval.resume import RESULTS, write_json
 
 # Every path the publish step adds. docs/methodology.md accounts for each of
 # these, and each is produced by a pipeline step (aggregate.py / this file).
@@ -20,16 +20,16 @@ PUBLISH_PATHS = [
 
 
 def write_gap_table(public_board, sequestered_board):
-    gap = {m: {"public": public_board[m]["score"],
-               "sequestered": sequestered_board.get(m, {}).get("score"),
-               "gap": (public_board[m]["score"]
-                       - sequestered_board.get(m, {}).get("score", public_board[m]["score"]))}
-           for m in public_board}
-    Path("data/results/gap_table.json").write_text(json.dumps(gap, indent=2))
+    gap = {}
+    for model, cell in public_board.items():
+        score = sequestered_board.get(model, {}).get("score")
+        gap[model] = {"public": cell["score"], "sequestered": score,
+                      "gap": None if score is None else cell["score"] - score}
+    write_json(RESULTS / "gap_table.json", gap)
 
 
 def write_same_lab_table(recompute):
-    Path("data/results/same_lab_table.json").write_text(json.dumps(recompute, indent=2))
+    write_json(RESULTS / "same_lab_table.json", recompute)
 
 
 def assert_no_publish_path_gitignored():

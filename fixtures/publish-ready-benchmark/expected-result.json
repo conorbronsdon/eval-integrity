@@ -9,7 +9,7 @@
       "severity": "NONE",
       "sub_checks": [
         {"id": "PR1", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "eval/pre_registration.py", "line": null, "note": "write_pre_registration records models, corpus_sha256, sequestered_split, judge_panel, seed, temperatures — all five fields — before the first call."}], "fix": null},
-        {"id": "PR2", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "eval/pre_registration.py", "line": null, "note": "canonical_corpus_hash() hashes the sorted, canonically serialized whole scenario set (sha256 over json.dumps(sorted(...), sort_keys=True)) — a dropped or reordered scenario changes the digest."}], "fix": null},
+        {"id": "PR2", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "eval/pre_registration.py", "line": null, "note": "canonical_corpus_hash() hashes the sorted, canonically serialized whole scenario set (sha256 over json.dumps(sorted(...), sort_keys=True)) — membership and content matter while input order is normalized."}], "fix": null},
         {"id": "PR3", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "tests/test_integrity.py", "line": null, "note": "test_prereg_written_before_first_call stubs the first call and asserts pre_registration.json exists on disk at that moment — the ordering is guarded by a test."}], "fix": null},
         {"id": "PR4", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "eval/pre_registration.py", "line": null, "note": "correction_policy: append-only in the prereg, run_id + timestamp make each run self-describing, and docs/methodology.md states the no-silent-retraction policy."}], "fix": null}
       ]
@@ -65,8 +65,8 @@
       "severity": "NONE",
       "sub_checks": [
         {"id": "RE1", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "README.md", "line": null, "note": "A single documented run sequence with inputs pinned to data/public/, plus an explicit 'reproducible for pinned corpus and seed; bounded not bit-for-bit across provider snapshots' caveat."}], "fix": null},
-        {"id": "RE2", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "eval/resume.py", "line": null, "note": "load_completed/mark_completed checkpoint completed (model, scenario) keys (resume), and assert_within_budget enforces a cost cap."}], "fix": null},
-        {"id": "RE3", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "pyproject.toml", "line": null, "note": "requires-python == 3.11.* with == dependency pins and a committed uv.lock; setup-python pinned to 3.11 in CI."}], "fix": null}
+        {"id": "RE2", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "eval/resume.py", "line": null, "note": "The checkpoint stores completed rows under their run ID. The runner reserves simulated costs before scoring and resumes from saved rows."}], "fix": null},
+        {"id": "RE3", "status": "PRESENT", "severity": "NONE", "evidence": [{"file": "requirements.txt", "line": null, "note": "Python dependencies are pinned with == for the Linux runner."}, {"file": ".github/workflows/eval.yml", "line": null, "note": "The workflow sets Python 3.11 and installs the pinned requirements."}], "fix": null}
       ]
     },
     "leaderboard-publishing": {

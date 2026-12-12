@@ -35,18 +35,23 @@ def krippendorff_alpha(judge_scores):
     A real implementation would handle missing data; this fixture computes the
     interval-metric form over complete data.
     """
-    import statistics
-    pairs_obs, pairs_exp, all_vals = [], [], []
-    for item in judge_scores:
-        all_vals.extend(item)
-        for i in range(len(item)):
-            for j in range(len(item)):
-                if i != j:
-                    pairs_obs.append((item[i] - item[j]) ** 2)
-    do = statistics.mean(pairs_obs) if pairs_obs else 0.0
-    de_terms = [(a - b) ** 2 for a in all_vals for b in all_vals if a is not b]
-    de = statistics.mean(de_terms) if de_terms else 0.0
-    return 1.0 - (do / de) if de else 1.0
+    from statistics import mean
+
+    items = [item for item in judge_scores if len(item) >= 2]
+    values = [score for item in items for score in item]
+    if not values:
+        return None
+    # Sum of ordered squared pair differences for n values equals
+    # 2*n times the sum of squared deviations from their mean.
+    def disagreement(sample):
+        center = mean(sample)
+        return 2 * sum((x - center) ** 2 for x in sample) / (len(sample) - 1)
+
+    expected = disagreement(values)
+    if expected == 0:
+        return None
+    observed = sum(len(item) * disagreement(item) for item in items) / len(values)
+    return 1 - observed / expected
 
 
 def same_lab_recompute(board_fn, rows, lab_prefix="acme"):
@@ -72,9 +77,9 @@ def length_bias_slope(rows):
     ys = [r["score"] for r in rows]
     n = len(xs)
     if n < 2:
-        return 0.0
+        return None
     mx, my = sum(xs) / n, sum(ys) / n
     denom = sum((x - mx) ** 2 for x in xs)
     if denom == 0:
-        return 0.0
+        return None
     return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / denom

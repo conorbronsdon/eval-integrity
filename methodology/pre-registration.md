@@ -20,7 +20,7 @@
 **Fix:** emit a `pre_registration.json` at the top of the run recording models, corpus hash, judge panel, seeds, and temperatures before the first model call.
 
 ### PR2 — Corpus is pinned by a canonical whole-corpus hash, not just per-file hashes
-**Checks:** the corpus identity is a hash over the *canonically serialized whole scenario set* (e.g. a sha256 of the sorted, normalized scenario list), so that adding, removing, or reordering scenarios changes the hash. Per-file hashes miss set-level edits (a dropped scenario) and ordering.
+**Checks:** the corpus identity is a hash over the *canonically serialized whole scenario set* (e.g. a sha256 of the sorted, normalized scenario list), so adding, removing or editing scenarios changes the hash while equivalent reorderings of a set preserve it. If presentation order affects the score, record that order or its seed separately. Per-file hashes alone do not establish complete membership.
 **Satisfies (PRESENT):** code that serializes the scenario set deterministically (sorted keys, stable ordering) and hashes the whole thing, with the digest stored in the pre-registration artifact — cite the hashing function and the field it writes.
 **PARTIAL:** per-file or per-scenario hashes only, or a hash computed over a non-canonical serialization (dict ordering not fixed), so the same corpus can hash differently across runs.
 **ABSENT:** the corpus is referenced by path or count only, with no content hash.

@@ -51,13 +51,21 @@ bands** (`rank_bands`) rather than published as a strict order.
 
 Reliability under repetition is reported as **pass^k** — the probability that
 **all k** independent runs of a scenario succeed (`pass_hat_k`) — distinct from
-pass@k (at least one of k succeeds). We report pass^k.
+pass@k (at least one of k succeeds). The fixture illustrates pass^2 by treating synthetic per-scenario scores as success probabilities. It does not measure independent repeat attempts.
 
 ## Reproducibility
 
 A single documented run sequence with inputs pinned to `data/public/`. Runs
-**resume** from a checkpoint (`eval/resume.py`) and halt at a **cost cap**. The
-environment is pinned (`pyproject.toml` == pins + `uv.lock`; runtime pinned in
+**resume** from a checkpoint (`eval/resume.py`) and halt at a **cost cap**.
+The synthetic rate is one cent per contestant/scenario including judging.
+Set `ACME_MAX_COST_USD` to change the default $50 limit. Each call reserves its
+cost first. A crash can charge an interrupted call again on retry. Saved public
+rows are reused. For a configured private split only per-model means are saved,
+so the runner reserves each model's entire private batch before starting it.
+Run one process per checkout. Changing the seed or corpus creates a new run.
+The local history under `data/results/runs/` keeps prior registrations and rows.
+A missing split produces a null gap. Undefined agreement or slope is also null. The
+environment is pinned (`pyproject.toml` == pins + `requirements.txt`; runtime pinned in
 CI). Judge calls run at temperature 0; where a provider snapshot changes, results
 are bounded rather than bit-for-bit — stated, not implied away.
 
