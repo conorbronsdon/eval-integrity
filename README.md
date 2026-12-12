@@ -103,6 +103,20 @@ methodology coverage, duplicate IDs, roll-ups, the calendar date, and the
 overall verdict. It never executes the benchmark or verifies the substance
 of an evidence citation.
 
+When checking a release, supply the independent full SHA of the audited
+checkout. For example, from this repository in a CI job with a clean target,
+
+```sh
+python3 scripts/check_result.py result.json --require-ready --evidence-root "$CHECKOUT" --expect-commit "$AUDITED_SHA"
+```
+
+`--expect-commit` accepts 40 or 64 hexadecimal digits. A short prefix, dirty
+snapshot marker, calibration fixture or different revision in the report fails
+the comparison. This checks the report's declaration. The caller must provide
+the matching, unchanged checkout. An open PR gets a cross-reference to the
+gap on the audited revision. Keep the gap in the verdict until the fix is
+verified on the revision being scored.
+
 For a stricter check, `--evidence-root` verifies every cited local file
 and one-based, nonblank line against the checkout you supply. Use the exact
 audited revision. Missing or out-of-tree references fail. Explicit
@@ -113,7 +127,7 @@ resolves. They cannot prove a statement or reproduce a search.
 marks all checks N/A cannot earn a benchmark verdict.
 
 Exit 0 means the audit is internally consistent and satisfies requested
-checks. Exit 1 marks a calibration mismatch, failed evidence check or failure of `--require-ready`.
+checks. Exit 1 marks a revision or calibration mismatch, failed evidence check or failure of `--require-ready`.
 Exit 2 marks invalid input or an inconsistent audit. By default, a correctly
 scored weak benchmark passes validation.
 

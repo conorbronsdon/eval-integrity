@@ -131,6 +131,31 @@ class ResultTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no applicable"):
             check.report(data)
 
+    def test_release_gate_is_bound_to_full_audited_revision(self):
+        key = ROOT / "fixtures/publish-ready-benchmark/expected-result.json"
+        data = check.load(key)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "result.json"
+
+            def gate(recorded, expected):
+                data["audited_commit"] = recorded
+                path.write_text(json.dumps(data))
+                return subprocess.run([sys.executable, ROOT / "scripts/check_result.py", path,
+                                       "--expect-commit", expected, "--require-ready",
+                                       "--evidence-root", key.parent], capture_output=True, text=True)
+
+            for length in (40, 64):
+                sha = "ab" * (length // 2)
+                result = gate(sha, sha.upper())
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(json.loads(result.stdout)["commit_matches"])
+                for recorded in ("uncommitted", "FIXTURE", sha[:10], sha[:-1] + "c"):
+                    result = gate(recorded, sha)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertFalse(json.loads(result.stdout)["commit_matches"])
+            for bad in ("HEAD", "", "a" * 41, "x" * 40):
+                self.assertEqual(gate(bad, bad).returncode, 2)
+
     def test_cli(self):
         def run(path, *extra):
             return subprocess.run([sys.executable, ROOT / "scripts/check_result.py",

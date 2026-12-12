@@ -1,6 +1,6 @@
 ---
 name: eval-integrity
-description: Read-only audit of an LLM evaluation or benchmark repo for integrity and credibility. Use when asked to "audit my benchmark," "is my eval trustworthy," "check my leaderboard for contamination," "review this benchmark's methodology," or "what would a reviewer attack in my eval." Scores seven dimensions with file:line evidence, severity, and fixes; writes a result.json.
+description: Audit a benchmark or LLM evaluation for contamination, judge bias, holdout hygiene, reproducibility and leaderboard integrity. Score seven dimensions with cited evidence and write a report plus result.json.
 argument-hint: "[path-to-benchmark-repo]"
 ---
 
@@ -58,9 +58,9 @@ If none hit, the repo is probably not a benchmark. Stop and say so.
 
 Record for the audit:
 - Absolute repo path.
-- Branch + HEAD commit SHA (`git rev-parse HEAD`; if the tree is dirty, note `uncommitted`).
+- Record the branch and full HEAD SHA before the audit. Use `uncommitted` for a dirty snapshot. Recheck the revision and inputs before writing results. If they changed, rerun affected checks before issuing a verdict.
 - The scoring entry point(s), the results directory, and any methodology/governance docs.
-- Open PRs (`gh pr list` when available). Verify any relevant PR against its actual diff. A finding an in-flight PR already fixes is reported as `KNOWN / IN-FLIGHT`, not a gap, and is excluded from gap counts.
+- Open PRs (`gh pr list` when available). Verify any relevant PR against its actual diff. Score the audited revision. An open PR can supply a proposed fix, but the gap still counts until the fix is present and verified in the audited revision. If PRs are inaccessible, note that limitation.
 
 ## Step 2 — Audit each dimension (subagent per dimension, or sequential inline)
 
@@ -124,7 +124,7 @@ INVALIDATING GAPS (fix before publishing)
 HARDENING GAPS (raise credibility)
 - [<dimension>/<sub-check id>] <one line>. Evidence: <…>. Fix: <…>.
 
-KNOWN / IN-FLIGHT (already fixed on an open PR — excluded from gap counts)
+KNOWN / IN-FLIGHT (proposed fixes for gaps counted above, with PR and sub-check IDs)
 - [<dimension>] <one line>. PR #<n>, verified against diff.
 
 PER-DIMENSION (each dimension's sub-check breakdown)
@@ -147,7 +147,8 @@ STRENGTHS (what's already solid — one line each)
 Report rules:
 - **Lead with what invalidates.** Hardening gaps below. Strengths last.
 - **Every gap carries a concrete fix** — the file to add, the guard to write, the test to add. Not "consider improving X." No fix is "add more scenarios" unless low scenario count is the specific finding.
-- **In-flight fixes are not gaps.** List them under `KNOWN / IN-FLIGHT`, name the PR, exclude from counts.
+- **Count each gap once.** A proposed fix belongs in `KNOWN / IN-FLIGHT`. Keep the underlying gap in both the Markdown and JSON ratings. A separate audit of the PR head must cite that head's SHA.
+- **Check the result.** Run `python3 scripts/check_result.py RESULT.json --evidence-root CHECKOUT` from the installed skill when available. For a clean revision add `--expect-commit FULL_SHA` using the independently recorded revision. Apply `--require-ready` only when testing readiness.
 - **Plain and direct.** State the gap, the evidence, the fix.
 
 ## Step 7 — Offer the fixes (do not auto-apply)
