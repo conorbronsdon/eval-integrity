@@ -56,11 +56,57 @@ An auditor you can't calibrate is just an opinion. [`fixtures/`](fixtures/) hold
 - [`hardened-benchmark/`](fixtures/hardened-benchmark/) — mixed: pre-registration and null-agent exclusion are solid; agreement is not chance-corrected, the author guard is exact-match-only, several tables are unwired. Expected verdict: `gradable_with_caveats`.
 - [`publish-ready-benchmark/`](fixtures/publish-ready-benchmark/) — passes all seven. It deliberately calls its holdout a **"sequestered split"** so a purely grep-based auditor would falsely score the holdout checks ABSENT — the fixture exercises the concept-search rule. Expected verdict: `publish_ready`.
 
-Run the audit against each fixture and diff its `result.json` against the `expected-result.json` to check the auditor is calibrated.
+Give the auditor a separate copy of the inputs. The original fixture
+directories contain the answer keys, so do not use them directly for blind
+evaluation. From a Git checkout, export one fixture to a fresh location with
+a neutral name.
+
+```bash
+python3 scripts/prepare_fixture.py hardened-benchmark /tmp/benchmark-a
+```
+
+The exporter copies tracked inputs, omits the answer key, removes Python
+module docstrings and comments, and strips explicit verdict hints from the
+fixture overview. It preserves executable statements. It leaves research
+evidence such as methodology claims and tests intact, so someone familiar
+with the suite may still recognize the fixture.
+
+In a separate session, provide only the exported directory and the audit
+instructions with their methodology and schema. Keep the original fixtures
+out of that session. Ask for an audit saved outside the benchmark. After
+the run, compare the result with the key.
+
+```bash
+python3 scripts/check_result.py /tmp/audit-a/result.json --expect fixtures/hardened-benchmark/expected-result.json
+```
+
+The report compares status **and** severity by sub-check ID. It ignores
+ordering, timestamps and variations in wording. Check the evidence and
+quality of fixes by hand. An accurate verdict can still hide errors on
+individual checks.
 
 ## Schema & CI trend-tracking
 
 Every audit writes a `result.json` conforming to [`schema/result.schema.json`](schema/result.schema.json): `{audited_commit, date, verdict, dimensions: {<name>: {status, severity, sub_checks: [{id, status, evidence: [{file, line, note}], fix}]}}}`. Because it is per-sub-check and diffable, a benchmark can commit each audit and track its integrity trend over time — catch a regression the day a refactor drops a tripwire test, not the day a reviewer does.
+
+### Check a completed audit
+
+```bash
+python3 scripts/check_result.py result.json
+python3 scripts/check_result.py result.json --require-ready
+```
+
+The standard-library checker applies the audit rules beyond the structural
+JSON schema. Include a severity on every sub-check and dimension, evidence
+for each non-PRESENT rating, and a concrete fix for every gap. It checks
+methodology coverage, duplicate IDs, roll-ups, the calendar date, and the
+overall verdict. It never executes the benchmark or verifies the substance
+of an evidence citation.
+
+Exit 0 means the audit is internally consistent and satisfies requested
+checks. Exit 1 marks a calibration mismatch or failure of `--require-ready`.
+Exit 2 marks invalid input or an inconsistent audit. By default, a correctly
+scored weak benchmark passes validation.
 
 ## Origin
 

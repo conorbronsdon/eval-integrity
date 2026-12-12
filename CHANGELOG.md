@@ -17,6 +17,8 @@ All notable changes to eval-integrity are documented here. This project adheres 
 - Each methodology file's `## Dimension roll-up` footer set ABSENT from one key sub-check (e.g. "RE1 ABSENT"), contradicting the rule above it. The footers now use the same rule. They also say that the key sub-check being ABSENT makes the dimension INVALIDATING (a severity, not a status); LB4 only when an excluded row can reach the board.
 
 ### Added
+
+- Export calibration inputs without their answer keys with `scripts/prepare_fixture.py`. Check results for coverage and consistent roll-ups or compare a recorded audit against expected sub-checks with `scripts/check_result.py`.
 - `tests/test_expected_results.py` (stdlib only) and a `test` workflow. They check that every fixture scores every methodology sub-check, that dimension statuses follow the roll-up rule, that each dimension's `severity` is the worst severity among its gap sub-checks (or `NONE`), and that verdicts follow gap severities.
 
 ## [0.1.0] — 2026-07-13
