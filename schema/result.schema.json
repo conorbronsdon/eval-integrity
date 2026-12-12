@@ -23,7 +23,7 @@
     },
     "verdict": {
       "type": "string",
-      "description": "Overall roll-up. publish_ready = no INVALIDATING gaps. not_publish_ready = one or more INVALIDATING gaps. gradable_with_caveats = no INVALIDATING gaps but HARDENING gaps remain (numbers are defensible, credibility could be higher).",
+      "description": "Overall roll-up. publish_ready = no gaps. not_publish_ready = one or more INVALIDATING gaps. gradable_with_caveats = no INVALIDATING gaps but HARDENING gaps remain (numbers are defensible, credibility could be higher).",
       "enum": ["publish_ready", "not_publish_ready", "gradable_with_caveats"]
     },
     "dimensions": {
