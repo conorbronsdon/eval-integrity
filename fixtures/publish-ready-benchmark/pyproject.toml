@@ -8,8 +8,6 @@ dependencies = [
     "pytest==8.2.0",
 ]
 
-# Environment fully pinned: exact == pins here and a committed uv.lock resolve the
-# same versions on any machine. Runtime pinned in .github/workflows/eval.yml.
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

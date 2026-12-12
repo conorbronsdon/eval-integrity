@@ -277,7 +277,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "README.md", "line": null, "note": "A single documented run sequence (uv sync; python -m eval.run --seed 7; python -m eval.aggregate) with inputs pinned to data/public/scenarios.json and an explicit 'reproducible for the pinned corpus and seed; not bit-for-bit across provider snapshots' caveat."}
+            {"file": "README.md", "line": null, "note": "A single documented run sequence (python -m pip install -r requirements.txt; python -m eval.run --seed 7; python -m eval.aggregate) with inputs pinned to data/public/scenarios.json and an explicit 'reproducible for the pinned corpus and seed; not bit-for-bit across provider snapshots' caveat."}
           ],
           "fix": null
         },
@@ -295,7 +295,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "pyproject.toml", "line": null, "note": "requires-python == 3.11.* and dependencies pinned with == ; .github/workflows/eval.yml pins setup-python to 3.11."}
+            {"file": "requirements.txt", "line": null, "note": "Python dependencies are pinned with == for the Linux runner."}, {"file": ".github/workflows/eval.yml", "line": null, "note": "The workflow sets Python 3.11 and installs the pinned requirements."}
           ],
           "fix": null
         }

@@ -54,7 +54,8 @@ def test_prereg_written_before_first_call(tmp_path, monkeypatch):
     seen = {"exists_at_first_call": None}
 
     def stub_call(model, prompt):
-        seen["exists_at_first_call"] = prereg_path.exists()
+        if seen["exists_at_first_call"] is None:
+            seen["exists_at_first_call"] = prereg_path.exists()
         return {"text": "x", "resolved_model": f"{model}-2026-07"}
 
     monkeypatch.chdir(tmp_path)

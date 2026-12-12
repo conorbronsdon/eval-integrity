@@ -1,32 +1,40 @@
-"""Resume + cost cap for expensive runs (synthetic fixture).
-
-A crash mid-run should not force a full re-pay. Completed (model, scenario) keys
-are checkpointed; a cost cap halts the run before it exceeds the configured
-budget.
-"""
-
+"""Run-scoped checkpoints for the single-process synthetic evaluator."""
+from decimal import Decimal, InvalidOperation
 import json
 import os
 from pathlib import Path
 
-CHECKPOINT = Path("data/results/.checkpoint.json")
-MAX_COST_USD = float(os.environ.get("ACME_MAX_COST_USD", "50"))
+RESULTS = Path("data/results")
 
 
-def load_completed():
-    if CHECKPOINT.exists():
-        return set(json.loads(CHECKPOINT.read_text()))
-    return set()
+def write_json(path, value):
+    """Keep the previous complete file until serialization succeeds."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(value, allow_nan=False, indent=2))
+    tmp.replace(path)
 
 
-def mark_completed(key):
-    done = load_completed()
-    done.add(key)
-    CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
-    CHECKPOINT.write_text(json.dumps(sorted(done)))
+class Checkpoint:
+    def __init__(self, registration):
+        self.directory = RESULTS / "runs" / registration["run_id"]
+        self.path = self.directory / "checkpoint.json"
+        self.data = (json.loads(self.path.read_text()) if self.path.exists()
+                     else {"charged": 0, "rows": [], "private_means": {}})
+        try:
+            self.budget = Decimal(os.environ.get("ACME_MAX_COST_USD", "50"))
+        except InvalidOperation:
+            raise SystemExit("expected numeric ACME_MAX_COST_USD") from None
+        if not self.budget.is_finite() or self.budget < 0:
+            raise SystemExit("ACME_MAX_COST_USD must be finite and nonnegative")
 
+    def reserve(self, count=1):
+        # The fixture models one cent per model/scenario including judging.
+        # Charge before calling so an interrupted batch cannot reset its spend.
+        total = self.data["charged"] + count
+        if Decimal(total) / 100 > self.budget:
+            raise SystemExit("cost cap reached before scoring the next batch")
+        self.data["charged"] = total
+        self.save()
 
-def assert_within_budget(spent_usd):
-    # Cost cap: halt before exceeding the budget rather than silently overspending.
-    if spent_usd > MAX_COST_USD:
-        raise SystemExit(f"cost cap hit: ${spent_usd:.2f} > ${MAX_COST_USD:.2f}")
+    def save(self):
+        write_json(self.path, self.data)

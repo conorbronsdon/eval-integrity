@@ -17,10 +17,16 @@ split as the holdout under a different name.
 ## Running
 
 ```bash
-uv sync                                  # pinned env (uv.lock + pyproject.toml)
+python -m pip install -r requirements.txt  # Python 3.11, Linux
 python -m eval.run --seed 11             # writes pre_registration.json, then runs
 python -m eval.aggregate                 # CIs, rank bands, gated publish
 ```
+
+Rerun the same command to resume after interruption. With the synthetic
+one-cent per model/scenario rate, setting `ACME_MAX_COST_USD=0.02` on a fresh
+checkout stops before the third call. Remove the limit to complete the run.
+The [methodology](docs/methodology.md) explains the archived results, null
+statistics and how the aggregate-only private comparison works.
 
 The run is reproducible for the pinned corpus and seed. Judge calls run at
 temperature 0; where a provider snapshot changes, results are bounded, not

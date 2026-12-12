@@ -5,6 +5,11 @@ All notable changes to eval-integrity are documented here. This project adheres 
 ## Unreleased
 
 ### Fixed
+
+- Restore scored rows when resuming the publish-ready fixture and reserve each simulated charge before work. Archive runs separately by configuration and reject stale or incomplete public rows.
+- Calculate scenario means before aggregation, join overlapping confidence bands transitively, and report undefined judge agreement and unavailable split gaps as null. Generate the documented comparison tables.
+- Supply the actual pinned Python 3.11 requirements for both runnable fixtures. CI now exercises their tests and public run commands.
+- Clarify that a canonical set hash ignores input order. Register presentation order separately when it matters.
 - `fixtures/weak-benchmark/expected-result.json`: LB7 was PARTIAL while the leaderboard-publishing dimension was ABSENT. That is inconsistent with the roll-up the other fixtures follow (e.g. weak `reproducibility` is PARTIAL with sub-checks PARTIAL/ABSENT/ABSENT). The evidence (a hand-maintained README table the pipeline never produces) matches the methodology's ABSENT definition, so LB7 is now ABSENT. The verdict is unchanged.
 
 ### Changed

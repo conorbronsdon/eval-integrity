@@ -1,24 +1,18 @@
-"""acme-tool-bench run harness (synthetic fixture, publish-ready).
-
-Writes the pre-registration BEFORE any model call (guarded by
-tests/test_integrity.py::test_prereg_written_before_first_call), sets and records
-the seed, and captures the served model id per call. Supports resume so a crash
-does not force a full re-pay.
-"""
+"""Synthetic acme-tool-bench runner. Pre-register once and resume scored work."""
 
 import argparse
 import json
 import os
 import random
 from pathlib import Path
+from statistics import mean
 
-from eval.pre_registration import write_pre_registration
+from eval.pre_registration import canonical_corpus_hash, write_pre_registration
 from eval.scoring import score_transcript
-from eval.resume import load_completed, mark_completed
+from eval.resume import Checkpoint, RESULTS, write_json
 
 MODELS_UNDER_TEST = ["rival-planner", "rival-mini", "acme-tool-1"]
 PUBLIC_DIR = "data/public"
-# Set to a private path OUTSIDE the repo. Named "sequestered split" here.
 SEQUESTERED_DIR = os.environ.get("ACME_SEQUESTERED_DIR")
 
 
@@ -32,19 +26,20 @@ def main():
     args = ap.parse_args()
     random.seed(args.seed)
 
-    public = json.load(open(Path(PUBLIC_DIR) / "scenarios.json"))
-    # Pre-registration written BEFORE the first model call.
-    write_pre_registration(
+    public = json.loads((Path(PUBLIC_DIR) / "scenarios.json").read_text())
+    if not public or len({item["id"] for item in public}) != len(public):
+        raise SystemExit("expected a nonempty corpus with unique scenario IDs")
+    registration = write_pre_registration(
         MODELS_UNDER_TEST, public, SEQUESTERED_DIR, args.seed, "pre_registration.json"
     )
-
-    done = load_completed()
-    rows = []
+    checkpoint = Checkpoint(registration)
+    rows = checkpoint.data["rows"]
+    done = {(row["model"], row["scenario_id"]) for row in rows}
     for model in MODELS_UNDER_TEST:
         for sc in public:
-            key = f"{model}:{sc['id']}"
-            if key in done:
-                continue  # resume: skip already-scored work
+            if (model, sc["id"]) in done:
+                continue
+            checkpoint.reserve()
             out = call_model(model, sc["prompt"])
             result = score_transcript(out["text"])
             rows.append({
@@ -56,10 +51,24 @@ def main():
                 "scores": result["per_judge"],
                 "score": result["mean"],
                 "answer_len": len(out["text"]),
+                "run_id": registration["run_id"],
             })
-            mark_completed(key)
-    Path("data/results").mkdir(parents=True, exist_ok=True)
-    json.dump(rows, open("data/results/rows.json", "w"), indent=2)
+            checkpoint.save()
+
+    # Never persist split prompts, IDs, responses or individual scores.
+    if SEQUESTERED_DIR:
+        private = json.loads((Path(SEQUESTERED_DIR) / "scenarios.json").read_text())
+        if not private or canonical_corpus_hash(private) != registration["sequestered_split"]["sha256"]:
+            raise SystemExit("empty or changed sequestered split")
+        means = checkpoint.data["private_means"]
+        for model in MODELS_UNDER_TEST:
+            if model not in means:
+                checkpoint.reserve(len(private))
+                means[model] = mean(score_transcript(call_model(model, item["prompt"])["text"])["mean"]
+                                    for item in private)
+                checkpoint.save()
+    write_json(checkpoint.directory / "rows.json", rows)
+    write_json(RESULTS / "rows.json", rows)
 
 
 if __name__ == "__main__":
