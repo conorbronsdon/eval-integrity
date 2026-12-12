@@ -194,6 +194,8 @@ def main():
     parser.add_argument("--expect", type=Path, help="compare status and severity by sub-check ID")
     parser.add_argument("--evidence-root", type=Path,
                         help="verify file and line citations against a local checkout")
+    parser.add_argument("--expect-commit", metavar="SHA",
+                        help="require the audited_commit to match this full Git object ID")
     parser.add_argument("--require-ready", action="store_true", help="also require publish_ready")
     args = parser.parse_args()
     try:
@@ -205,6 +207,10 @@ def main():
         else:
             reference = None
         summary = report(current, reference)
+        if args.expect_commit is not None:
+            if not re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", args.expect_commit):
+                raise ValueError("--expect-commit requires a full 40- or 64-digit hexadecimal SHA")
+            summary["commit_matches"] = current["audited_commit"].lower() == args.expect_commit.lower()
         if args.evidence_root:
             summary["evidence"] = verify_evidence(current, args.evidence_root)
         if args.require_ready:
@@ -215,7 +221,8 @@ def main():
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps(summary, indent=2))
-    return int(bool(summary.get("mismatches")) or bool(summary.get("missing_evidence")) or
+    return int(summary.get("commit_matches") is False or
+               bool(summary.get("mismatches")) or bool(summary.get("missing_evidence")) or
                bool(summary.get("evidence", {}).get("errors")) or
                (args.require_ready and summary["verdict"] != "publish_ready"))
 
