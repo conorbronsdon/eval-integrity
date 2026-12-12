@@ -6,6 +6,9 @@ methodology names is left unwired. A guard asserts no publish path is gitignored
 before committing (a gitignored path would kill `git add` and ship nothing).
 """
 
+import hashlib
+import json
+from pathlib import Path
 import subprocess
 
 from eval.resume import RESULTS, write_json
@@ -33,15 +36,45 @@ def write_same_lab_table(recompute):
 
 
 def assert_no_publish_path_gitignored():
-    # A publish path that is gitignored would make `git add` exit non-zero and
-    # the publish would die before shipping. Fail loudly here instead.
-    for p in PUBLISH_PATHS:
-        r = subprocess.run(["git", "check-ignore", p], capture_output=True, text=True)
-        if r.returncode == 0:  # returncode 0 means the path IS ignored
-            raise SystemExit(f"publish path is gitignored: {p}")
+    for path in PUBLISH_PATHS:
+        result = subprocess.run(["git", "check-ignore", "--no-index", "--", path],
+                                capture_output=True)
+        if result.returncode == 0:
+            raise SystemExit(f"publish path is gitignored: {path}")
+        if result.returncode != 1:
+            raise SystemExit(f"could not check ignore rules for {path}")
+
+
+def snapshot(archive):
+    """Bind all three surface files to the exact run inputs used locally."""
+    files = ["pre_registration.json", "data/public/scenarios.json",
+             "data/results/rows.json", str(archive / "checkpoint.json"), *PUBLISH_PATHS]
+    return {name: hashlib.sha256(Path(name).read_bytes()).hexdigest() for name in files}
+
+
+def record_snapshot(archive):
+    write_json(archive / "surfaces.json", snapshot(archive))
 
 
 def commit_publish():
+    """Commit the three verified surfaces only. No network operations."""
     assert_no_publish_path_gitignored()
-    subprocess.run(["git", "add", *PUBLISH_PATHS], check=True)
-    subprocess.run(["git", "commit", "-m", "publish: update leaderboard"], check=True)
+    try:
+        registration = json.loads(Path("pre_registration.json").read_text())
+        receipt = RESULTS / "runs" / registration["run_id"] / "surfaces.json"
+        if json.loads(receipt.read_text()) != snapshot(receipt.parent):
+            raise SystemExit("inputs or outputs changed since aggregation")
+    except (KeyError, OSError, ValueError) as exc:
+        raise SystemExit("incomplete publication snapshot") from exc
+    staged = subprocess.run(["git", "diff", "--cached", "--quiet", "--", *PUBLISH_PATHS])
+    if staged.returncode:
+        raise SystemExit("check staged changes to publication files before proceeding")
+    subprocess.run(["git", "add", "--", *PUBLISH_PATHS], check=True)
+    diff = subprocess.run(["git", "diff", "--cached", "--quiet", "--", *PUBLISH_PATHS])
+    if diff.returncode == 0:
+        return False
+    if diff.returncode != 1:
+        raise SystemExit("could not inspect staged publication files")
+    subprocess.run(["git", "commit", "--only", "-m", "publish: update leaderboard",
+                    "--", *PUBLISH_PATHS], check=True)
+    return True

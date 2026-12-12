@@ -70,6 +70,67 @@ class ResultTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check.report(data)
 
+    def test_all_keys_have_locators_in_original_and_export(self):
+        for path in KEYS:
+            with self.subTest(fixture=path.parent.name), tempfile.TemporaryDirectory() as folder:
+                target = Path(folder) / "benchmark"
+                prepare(path.parent, target)
+                data = check.load(path)
+                original = check.verify_evidence(data, path.parent)
+                exported = check.verify_evidence(data, target)
+                self.assertEqual(original["errors"], [])
+                self.assertEqual(original, exported)
+                self.assertGreater(original["checked_lines"], 0)
+                for dim in data["dimensions"].values():
+                    for row in dim["sub_checks"]:
+                        for source in row["evidence"]:
+                            if source["line"] is None:
+                                continue
+                            name = source["file"]
+                            line = source["line"] - 1
+                            actual = (target / name).read_text().splitlines()[line].strip()
+                            before = (path.parent / name).read_text().splitlines()[line].strip()
+                            self.assertTrue(before.startswith(actual), (row["id"], before, actual))
+
+    def test_evidence_errors_reported_by_id_without_source_text(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "example").write_text("private note\n\n")
+            (root / "outside").symlink_to(KEYS[0])
+            for name, number in [("example", 2), ("example", 3), ("example", None),
+                                 ("missing", 1), ("outside", 1), ("../file", 1),
+                                 ("searched: examples", None), (str(KEYS[0]), 1)]:
+                with self.subTest(name=name, line=number):
+                    data = deepcopy(self.actual)
+                    row = data["dimensions"]["pre-registration"]["sub_checks"][0]
+                    row["evidence"] = [dict(file=name, note="claimed", line=number)]
+                    findings = check.verify_evidence(data, root)["errors"]
+                    self.assertTrue(any(f.startswith("PR1:") for f in findings))
+                    self.assertNotIn("private note", str(findings))
+
+    def test_ready_requires_evidence(self):
+        key = next(p for p in KEYS if p.parent.name == "publish-ready-benchmark")
+        data = check.load(key)
+        data["dimensions"]["pre-registration"]["sub_checks"][0]["evidence"] = []
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "result.json"
+            path.write_text(json.dumps(data))
+            for args in (["--require-ready"], ["--evidence-root", key.parent]):
+                run = subprocess.run([sys.executable, ROOT / "scripts/check_result.py", path, *args],
+                                     text=True, capture_output=True)
+                self.assertEqual(run.returncode, 1, run.stderr)
+                self.assertIn("PR1", run.stdout)
+
+    def test_all_inapplicable_is_not_ready(self):
+        data = deepcopy(self.actual)
+        for dim in data["dimensions"].values():
+            dim.update(status="N/A", severity="NONE")
+            for row in dim["sub_checks"]:
+                row.update(status="N/A", severity="NONE", fix=None)
+        data["verdict"] = "publish_ready"
+        with self.assertRaisesRegex(ValueError, "no applicable"):
+            check.report(data)
+
     def test_cli(self):
         def run(path, *extra):
             return subprocess.run([sys.executable, ROOT / "scripts/check_result.py",

@@ -137,3 +137,77 @@ def test_corpus_hash_ignores_set_order_but_detects_edits():
     assert digest != canonical_corpus_hash(items[:1])
     items[1]["prompt"] = "new"
     assert digest != canonical_corpus_hash(items)
+
+
+def test_publication_preserves_other_staged_work(project):
+    import subprocess
+    from scripts.publish import PUBLISH_PATHS, commit_publish
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    git("init", "-q")
+    git("config", "user.name", "Fixture")
+    git("config", "user.email", "fixture@example.org")
+    git("config", "commit.gpgsign", "false")
+    Path("notes").write_text("unrelated")
+    git("add", "notes")
+    run.main()
+    aggregate.main()
+    assert commit_publish()
+    assert set(git("ls-tree", "-r", "--name-only", "HEAD").splitlines()) == set(PUBLISH_PATHS)
+    assert git("diff", "--cached", "--name-only") == "notes"
+    assert not commit_publish()
+    Path(".gitignore").write_text("data/results/gap_table.json\n")
+    with pytest.raises(SystemExit, match="gitignored"):
+        commit_publish()
+
+
+@pytest.mark.parametrize("name", ["data/results/leaderboard.json", "data/results/gap_table.json",
+                                   "data/results/same_lab_table.json", "data/results/rows.json",
+                                   "data/public/scenarios.json", "checkpoint"])
+def test_changed_publication_snapshot(project, name):
+    import subprocess
+    from scripts.publish import commit_publish
+    subprocess.run(["git", "init", "-q"], check=True)
+    run.main()
+    aggregate.main()
+    if name == "checkpoint":
+        name = next(Path("data/results/runs").glob("*/checkpoint.json"))
+    Path(name).write_text("[]")
+    with pytest.raises(SystemExit, match="changed since aggregation"):
+        commit_publish()
+    assert subprocess.check_output(["git", "diff", "--cached", "--name-only"]) == b""
+
+
+def test_ignore_check_requires_a_repository(project):
+    from scripts.publish import assert_no_publish_path_gitignored
+    with pytest.raises(SystemExit, match="could not check"):
+        assert_no_publish_path_gitignored()
+
+
+def test_runner_rows_cannot_be_reweighted_or_substituted(project):
+    run.main()
+    path = Path("data/results/rows.json")
+    rows = read(path)
+    path.write_text(json.dumps(rows + rows[:1]))
+    with pytest.raises(SystemExit, match="pairs"):
+        aggregate.main()
+    rows[0]["score"] = 0.1
+    path.write_text(json.dumps(rows))
+    with pytest.raises(SystemExit, match="checkpoint"):
+        aggregate.main()
+    rows[0]["scores"].clear()
+    path.write_text(json.dumps(rows))
+    with pytest.raises(SystemExit, match="judge panel"):
+        aggregate.main()
+
+
+def test_author_family_guard():
+    from scripts.generate_data import assert_author_allowed
+    assert_author_allowed("separate-model", ["acme-tool-1-0301"])
+    with pytest.raises(ValueError, match="contestant"):
+        assert_author_allowed("acme-tool-1-0613", ["acme-tool-1-0301"])
+    for suffix in ["0613", "2026-07", "2026-07-11", "20260711"]:
+        with pytest.raises(ValueError, match="contestant"):
+            assert_author_allowed(f"rival-mini-{suffix}", ["rival-mini"])
