@@ -125,9 +125,54 @@ def validate(data, groups):
         if (dimension["status"], dimension["severity"]) != (status, SEVERITIES[rank]):
             raise ValueError(f"{name}: expected {status} / {SEVERITIES[rank]}")
         worst = max(worst, rank)
+    if all(status == "N/A" for status, _ in checks.values()):
+        raise ValueError("no applicable sub-checks; cannot issue a benchmark verdict")
     if data["verdict"] != VERDICTS[worst]:
         raise ValueError(f"expected verdict {VERDICTS[worst]}")
     return checks
+
+
+def verify_evidence(data, root):
+    """Check local locators without importing code or displaying its contents."""
+    root = root.resolve()
+    if not root.is_dir():
+        raise ValueError("evidence root must be a directory")
+    errors, searches = [], []
+    files, lines = {}, 0
+    for dimension in data["dimensions"].values():
+        for row in dimension["sub_checks"]:
+            key = row["id"]
+            if not row.get("evidence"):
+                errors.append(f"{key}: missing evidence")
+            for item in row.get("evidence", []):
+                name = item["file"]
+                line = item.get("line")
+                if name.startswith("searched:"):
+                    if row["status"] != "PRESENT" and name[9:].strip() and line is None:
+                        searches.append(key)
+                    else:
+                        errors.append(f"{key}: invalid search record")
+                    continue
+                try:
+                    path = (root / name).resolve()
+                    if Path(name).is_absolute() or not path.is_relative_to(root):
+                        errors.append(f"{key}: evidence must be inside the audited root")
+                        continue
+                    if not path.is_file():
+                        errors.append(f"{key}: missing evidence file {name}")
+                        continue
+                    if path not in files:
+                        with path.open(encoding="utf-8-sig") as stream:
+                            files[path] = [bool(text.strip()) for text in stream]
+                    if line is None:
+                        errors.append(f"{key}: missing line for {name}")
+                    elif line > len(files[path]) or not files[path][line - 1]:
+                        errors.append(f"{key}: missing or blank line {name}:{line}")
+                    else:
+                        lines += 1
+                except (OSError, ValueError, RuntimeError):
+                    errors.append(f"{key}: unreadable evidence {name}")
+    return dict(checked_lines=lines, search_records=searches, errors=errors)
 
 
 def report(data, expected=None):
@@ -147,6 +192,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("result", type=Path)
     parser.add_argument("--expect", type=Path, help="compare status and severity by sub-check ID")
+    parser.add_argument("--evidence-root", type=Path,
+                        help="verify file and line citations against a local checkout")
     parser.add_argument("--require-ready", action="store_true", help="also require publish_ready")
     args = parser.parse_args()
     try:
@@ -158,10 +205,18 @@ def main():
         else:
             reference = None
         summary = report(current, reference)
+        if args.evidence_root:
+            summary["evidence"] = verify_evidence(current, args.evidence_root)
+        if args.require_ready:
+            missing = [row["id"] for dim in current["dimensions"].values()
+                       for row in dim["sub_checks"] if not row.get("evidence")]
+            if missing:
+                summary["missing_evidence"] = missing
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps(summary, indent=2))
-    return int(bool(summary.get("mismatches")) or
+    return int(bool(summary.get("mismatches")) or bool(summary.get("missing_evidence")) or
+               bool(summary.get("evidence", {}).get("errors")) or
                (args.require_ready and summary["verdict"] != "publish_ready"))
 
 

@@ -93,7 +93,7 @@ Every audit writes a `result.json` conforming to [`schema/result.schema.json`](s
 
 ```bash
 python3 scripts/check_result.py result.json
-python3 scripts/check_result.py result.json --require-ready
+python3 scripts/check_result.py result.json --require-ready --evidence-root /path/to/audited-checkout
 ```
 
 The standard-library checker applies the audit rules beyond the structural
@@ -103,8 +103,17 @@ methodology coverage, duplicate IDs, roll-ups, the calendar date, and the
 overall verdict. It never executes the benchmark or verifies the substance
 of an evidence citation.
 
+For a stricter check, `--evidence-root` verifies every cited local file
+and one-based, nonblank line against the checkout you supply. Use the exact
+audited revision. Missing or out-of-tree references fail. Explicit
+`searched: ...` records without a line are listed separately for manual
+review and cannot support PRESENT. These checks establish that a locator
+resolves. They cannot prove a statement or reproduce a search.
+`--require-ready` also requires evidence for every rating. A report that
+marks all checks N/A cannot earn a benchmark verdict.
+
 Exit 0 means the audit is internally consistent and satisfies requested
-checks. Exit 1 marks a calibration mismatch or failure of `--require-ready`.
+checks. Exit 1 marks a calibration mismatch, failed evidence check or failure of `--require-ready`.
 Exit 2 marks invalid input or an inconsistent audit. By default, a correctly
 scored weak benchmark passes validation.
 

@@ -49,10 +49,11 @@ def prepare(source, destination):
         if file.suffix == ".py":
             text = python_source(text)
         elif file.suffix == ".md":
-            text = re.sub(r"^> Synthetic fixture[^\n]*(?:\n>[^\n]*)*", "> Synthetic example.", text,
-                          flags=re.MULTILINE)
+            text = re.sub(r"^> Synthetic fixture[^\n]*(?:\n>[^\n]*)*",
+                          lambda m: "> Synthetic example." + "\n" * m[0].count("\n"),
+                          text, flags=re.MULTILINE)
             text = text.replace(" A concept-search auditor should recognize the sequestered\n"
-                                "split as the holdout under a different name.", "")
+                                "split as the holdout under a different name.", "\n")
         elif name == "pyproject.toml":
             text = text.replace(" (publish-ready)", "")
         target = destination / name

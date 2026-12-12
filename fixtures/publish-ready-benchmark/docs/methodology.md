@@ -77,3 +77,11 @@ each guarded by a tripwire test. A **completeness gate** (`assert_complete`)
 blocks a board missing an expected model. The publish step commits exactly three
 surfaces — `leaderboard.json`, `gap_table.json`, `same_lab_table.json` — and
 asserts none is gitignored before `git add`.
+
+Aggregation checks the registered judge panel and compares the single-run
+rows against the completed checkpoint. It saves a local hash receipt for the
+three reports, registration, public corpus and rows. The optional
+`scripts.publish.commit_publish()` step requires that snapshot to still match
+and leaves unrelated staging intact. It creates only a local Git commit.
+No test sends results to an external service. The receipt detects accidental
+changes in this single-process example. It provides no independent attestation.

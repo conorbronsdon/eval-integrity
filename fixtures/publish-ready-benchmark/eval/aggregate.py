@@ -15,7 +15,7 @@ from statistics import mean
 from eval.pre_registration import canonical_corpus_hash
 from eval.resume import RESULTS, write_json
 from eval.scoring import krippendorff_alpha, length_bias_slope, same_lab_recompute
-from scripts.publish import write_gap_table, write_same_lab_table
+from scripts.publish import record_snapshot, write_gap_table, write_same_lab_table
 
 NULL_AGENT = "null-agent"
 BOOTSTRAP_SEED = 1234
@@ -102,12 +102,19 @@ def main():
     if any(r.get("run_id") != registration["run_id"] for r in rows):
         raise SystemExit("rows belong to a different run")
     expected = {(model, s["id"]) for model in EXPECTED_MODELS for s in corpus}
-    if {(r["model"], r["scenario_id"]) for r in rows} != expected:
+    if len(rows) != len(expected) or {(r["model"], r["scenario_id"]) for r in rows} != expected:
         raise SystemExit("unexpected or missing model/scenario pairs")
+    if any(set(r["scores"]) != set(registration["judge_panel"]) for r in rows):
+        raise SystemExit("inconsistent judge panel")
     board = aggregate(rows)
     assert_complete(board)
     archive = RESULTS / "runs" / registration["run_id"]
-    private = json.loads((archive / "checkpoint.json").read_text())["private_means"]
+    checkpoint = json.loads((archive / "checkpoint.json").read_text())
+    if checkpoint["rows"] != rows:
+        raise SystemExit("published rows differ from completed checkpoint")
+    private = checkpoint["private_means"]
+    if private and not registration["sequestered_split"]:
+        raise SystemExit("unexpected sequestered scores")
     if registration["sequestered_split"] and set(private) != EXPECTED_MODELS:
         raise SystemExit("incomplete sequestered scores")
     scores = [[r["scores"][j]["mean"] for j in registration["judge_panel"]] for r in rows]
@@ -116,6 +123,7 @@ def main():
     write_same_lab_table(same_lab_recompute(aggregate, rows))
     write_gap_table(board, {m: {"score": score} for m, score in private.items()})
     write_json(RESULTS / "leaderboard.json", out)
+    record_snapshot(archive)
 
 
 if __name__ == "__main__":

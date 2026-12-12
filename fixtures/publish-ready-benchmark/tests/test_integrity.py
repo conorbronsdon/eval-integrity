@@ -69,6 +69,10 @@ def test_prereg_written_before_first_call(tmp_path, monkeypatch):
     assert seen["exists_at_first_call"] is True, "prereg not on disk before first call"
 
 
-def test_no_publish_path_gitignored():
+def test_no_publish_path_gitignored(tmp_path, monkeypatch):
+    import subprocess
     from scripts.publish import assert_no_publish_path_gitignored
+    (tmp_path / ".gitignore").write_bytes((Path(__file__).resolve().parents[1] / ".gitignore").read_bytes())
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q"], check=True)
     assert_no_publish_path_gitignored()  # raises SystemExit if any path is ignored
