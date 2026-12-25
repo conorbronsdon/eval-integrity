@@ -96,11 +96,17 @@ class ResultTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "example").write_text("private note\n\n")
-            (root / "outside").symlink_to(KEYS[0])
+            try:
+                (root / "outside").symlink_to(KEYS[0])
+                symlinks = True
+            except OSError:  # e.g. Windows without symlink privilege
+                symlinks = False
             for name, number in [("example", 2), ("example", 3), ("example", None),
                                  ("missing", 1), ("outside", 1), ("../file", 1),
                                  ("searched: examples", None), (str(KEYS[0]), 1)]:
                 with self.subTest(name=name, line=number):
+                    if name == "outside" and not symlinks:
+                        self.skipTest("cannot create symlinks on this system")
                     data = deepcopy(self.actual)
                     row = data["dimensions"]["pre-registration"]["sub_checks"][0]
                     row["evidence"] = [dict(file=name, note="claimed", line=number)]
