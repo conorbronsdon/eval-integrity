@@ -13,10 +13,10 @@
 ### JV1 — The judge is pinned to the model actually served, not just the requested ID
 **Checks:** each judge call records the model the provider *actually served* (a `resolved_model` returned by the API), not only the requested slug. Hosted model slugs get silently re-pointed to new snapshots; a requested ID alone cannot detect that drift, so a run's judge can change underfoot with no record.
 **Satisfies (PRESENT):** a `resolved_model` (or served-model) field captured from each judge response and written into the judge artifact and the flat results row — cite where it is read from the response and where it is stored.
-**PARTIAL:** only the requested judge ID is recorded; drift would be invisible.
-**ABSENT:** the judge model is not recorded at all per call.
+**PARTIAL:** the served ID is recorded for some judge calls but not all.
+**ABSENT:** no served ID is recorded. Recording only the requested ID is ABSENT: drift would be invisible.
 **Grep starting points:** `rg -n "resolved_model|served_model|response.model|actual_model|system_fingerprint"`; read the judge call and what it persists.
-**Severity if gap:** not pinned to the served model is INVALIDATING (silent drift makes runs non-comparable).
+**Severity if gap:** ABSENT is INVALIDATING (silent drift makes runs non-comparable). PARTIAL is HARDENING.
 **Fix:** read the served/resolved model id from each judge API response and persist it in the judge artifact and results row.
 
 ### JV2 — Multi-judge agreement is reported and chance-corrected

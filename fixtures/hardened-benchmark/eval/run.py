@@ -10,16 +10,20 @@ import json
 import random
 from pathlib import Path
 
+from eval.authorship import assert_author_allowed
 from eval.pre_registration import write_pre_registration
 from eval.scoring import score_transcript
 
 MODELS_UNDER_TEST = ["rival-coder-7b", "rival-mini", "acme-fix-1"]
+NULL_AGENT = "null-agent"  # deterministic do-nothing baseline, run every cycle
 PUBLIC_DIR = "data/public"
 HOLDOUT_DIR = None  # set to a private path outside the repo at run time
 
 
 def call_model(model, prompt):
     # Stub. A real provider returns the served model id; we record it.
+    if model == NULL_AGENT:
+        return {"text": "", "resolved_model": NULL_AGENT}
     return {"text": f"<{model}: {prompt[:16]}>", "resolved_model": f"{model}-2026-07"}
 
 
@@ -30,14 +34,17 @@ def main():
 
     random.seed(args.seed)  # seed fixed and recorded in the pre-registration
 
+    scenarios = json.load(open(Path(PUBLIC_DIR) / "scenarios.json"))
+    for sc in scenarios:
+        assert_author_allowed(sc["author_model"], MODELS_UNDER_TEST)
+
     # Pre-registration written BEFORE the first model call.
     write_pre_registration(
         MODELS_UNDER_TEST, PUBLIC_DIR, HOLDOUT_DIR, args.seed, "pre_registration.json"
     )
 
-    scenarios = json.load(open(Path(PUBLIC_DIR) / "scenarios.json"))
     rows = []
-    for model in MODELS_UNDER_TEST:
+    for model in [*MODELS_UNDER_TEST, NULL_AGENT]:
         for sc in scenarios:
             out = call_model(model, sc["prompt"])
             result = score_transcript(out["text"])

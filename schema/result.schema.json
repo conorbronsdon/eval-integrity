@@ -97,7 +97,7 @@
         "severity": { "$ref": "#/definitions/severity" },
         "evidence": {
           "type": "array",
-          "description": "Evidence backing the status. Mandatory for any non-PRESENT status: cite file:line or state the concept search that found nothing.",
+          "description": "Evidence backing the status. Mandatory for every status: cite file:line, or for a non-PRESENT status state the concept search that found nothing.",
           "items": { "$ref": "#/definitions/evidence" }
         },
         "fix": {

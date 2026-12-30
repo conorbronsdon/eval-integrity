@@ -11,13 +11,13 @@
 ## Sub-checks
 
 ### PR1 — Pre-registration artifact exists and records the run's full definition
-**Checks:** a single artifact, written by the run, records: the models under test, the exact corpus, the judge panel, the seeds, and the temperatures. All five. A config that omits the corpus identity or the judges does not pin the run.
-**Satisfies (PRESENT):** a `pre_registration.json` (or equivalent) that a reader can open and see every one of the five fields, written by the run harness — cite the file and the lines listing each field.
-**PARTIAL:** an artifact that records some fields but not all (e.g. models and seeds but no corpus identity or no judge panel), or a config that is hand-maintained rather than emitted by the run.
+**Checks:** a single artifact, written by the run, records: the models under test, the exact corpus, the judge panel, the scoring rule, the seeds, and the temperatures. All six. The scoring rule is everything that turns an answer into the published number: judge prompt, criteria, weights, thresholds, aggregation. A hash of the scoring code and its config pins it, and so does a clean commit SHA covering both. A config that omits the corpus, the judges or the scoring rule does not pin the run.
+**Satisfies (PRESENT):** a `pre_registration.json` (or equivalent) that a reader can open and see every one of the six fields, written by the run harness — cite the file and the lines listing each field.
+**PARTIAL:** an artifact that records some fields but not all (e.g. models and seeds but no corpus identity, or judge names but not the weights that combine their scores), or a config that is hand-maintained rather than emitted by the run.
 **ABSENT:** no artifact captures the run definition; the run is defined only by whatever flags happened to be passed.
 **Grep starting points:** `rg -i "pre.?regist|preregist|run.?manifest|run.?config|config\.lock"`; then read the run entry point to see what it writes at startup.
-**Severity if gap:** ABSENT is INVALIDATING (the run can be re-run and cherry-picked with no record). PARTIAL is INVALIDATING if the missing field is the corpus or the judges (the two most gameable), HARDENING otherwise.
-**Fix:** emit a `pre_registration.json` at the top of the run recording models, corpus hash, judge panel, seeds, and temperatures before the first model call.
+**Severity if gap:** ABSENT is INVALIDATING (the run can be re-run and cherry-picked with no record). PARTIAL is INVALIDATING if the missing field is the corpus, the judges or the scoring rule (the most gameable), HARDENING otherwise.
+**Fix:** emit a `pre_registration.json` at the top of the run recording models, corpus hash, judge panel, scoring-code hash, seeds, and temperatures before the first model call.
 
 ### PR2 — Corpus is pinned by a canonical whole-corpus hash, not just per-file hashes
 **Checks:** the corpus identity is a hash over the *canonically serialized whole scenario set* (e.g. a sha256 of the sorted, normalized scenario list), so adding, removing or editing scenarios changes the hash while equivalent reorderings of a set preserve it. If presentation order affects the score, record that order or its seed separately. Per-file hashes alone do not establish complete membership.
@@ -29,10 +29,10 @@
 **Fix:** replace per-file hashing with a sha256 over `json.dumps(scenarios, sort_keys=True)` (or a stable canonical form) and store it as the corpus id.
 
 ### PR3 — The write-before-run ordering is enforced by a test, not just code layout
-**Checks:** the pre-registration is written and flushed to disk *before* the first model or judge call — and that ordering is guarded by a test, because "the write happens to sit above the loop" is one refactor away from breaking silently.
-**Satisfies (PRESENT):** a test that asserts the pre-registration file exists on disk at the moment the first model is dispatched (e.g. a fake provider that checks for the file, or a test that runs the harness and asserts the artifact's mtime precedes the first call) — cite the test.
+**Checks:** the pre-registration is written and flushed to disk *before* the first model or judge call — and that ordering is guarded by a test, because "the write happens to sit above the loop" is one refactor away from breaking silently. Correct code does not vouch for a run already released: for each released run, compare the registration's timestamp (and its commit date, if committed) with the earliest call, result or log time.
+**Satisfies (PRESENT):** a test that asserts the pre-registration file exists on disk at the moment the first model is dispatched (e.g. a fake provider that checks for the file, or a test that runs the harness and asserts the artifact's mtime precedes the first call) — cite the test. If released runs carry timestamps, they agree — cite both times.
 **PARTIAL:** the write clearly precedes the loop in code, but no test guards the ordering.
-**ABSENT:** the artifact is written after results are collected (so it can be back-filled to match the numbers), or ordering is unclear.
+**ABSENT:** the artifact is written after results are collected (so it can be back-filled to match the numbers), or ordering is unclear. A released run registered after its own results is ABSENT even when the current code and test are correct.
 **Grep starting points:** read the run entry point top-to-bottom; `rg -ln "test_pre_regist|test_prereg|write.*before"` in the tests dir.
 **Severity if gap:** written-after-results is INVALIDATING. Correct order but untested is HARDENING.
 **Fix:** add a test that dispatches the first model through a stub which asserts the pre-registration file already exists on disk.

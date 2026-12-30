@@ -20,7 +20,7 @@ Each maps to a way a benchmark's numbers get dismissed in review. Each has its o
 | # | Dimension | The question it asks | Defeats |
 |---|-----------|----------------------|---------|
 | 1 | [Pre-registration](methodology/pre-registration.md) | Is the run's definition fixed on disk *before* results exist? | "You re-ran until it looked good." |
-| 2 | [Contamination](methodology/contamination.md) | Are corpus authors (and their family) barred as contestants? Is there a private holdout with a published gap? | "The author's model graded the author's exam." |
+| 2 | [Contamination](methodology/contamination.md) | Are corpus authors (and their family) barred as contestants? Can a contestant see the answers? Is there a private holdout with a published gap? | "The author's model graded the author's exam." |
 | 3 | [Holdout hygiene](methodology/holdout-hygiene.md) | Can holdout content leak via CI logs, artifacts, transcripts, or errors? | "Your private set is in your CI logs." |
 | 4 | [Judge validity](methodology/judge-validity.md) | Is the judge pinned to the served model? Chance-corrected agreement? Same-lab, length, halo controls? | "Your judge drifted / favors its own family / rewards length." |
 | 5 | [Statistical honesty](methodology/statistical-honesty.md) | Do headline numbers carry CIs? Micro vs macro? pass@k vs pass^k? Multiplicity? | "That ranking is sampling noise." |
@@ -98,7 +98,9 @@ python3 scripts/check_result.py result.json --require-ready --evidence-root /pat
 
 The standard-library checker applies the audit rules beyond the structural
 JSON schema. Include a severity on every sub-check and dimension, evidence
-for each non-PRESENT rating, and a concrete fix for every gap. It checks
+for every rating, and a concrete fix for every gap. It rejects a gap rated
+HARDENING where its methodology rule is always INVALIDATING, and N/A on a
+check that applies to every benchmark or to any benchmark with a holdout. It checks
 methodology coverage, duplicate IDs, roll-ups, the calendar date, and the
 overall verdict. It never executes the benchmark or verifies the substance
 of an evidence citation.
@@ -123,8 +125,7 @@ audited revision. Missing or out-of-tree references fail. Explicit
 `searched: ...` records without a line are listed separately for manual
 review and cannot support PRESENT. These checks establish that a locator
 resolves. They cannot prove a statement or reproduce a search.
-`--require-ready` also requires evidence for every rating. A report that
-marks all checks N/A cannot earn a benchmark verdict.
+`--require-ready` fails any verdict other than `publish_ready`.
 
 Exit 0 means the audit is internally consistent and satisfies requested
 checks. Exit 1 marks a revision or calibration mismatch, failed evidence check or failure of `--require-ready`.

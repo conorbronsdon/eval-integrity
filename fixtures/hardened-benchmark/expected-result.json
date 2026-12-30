@@ -13,7 +13,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/pre_registration.py", "line": 34, "note": "write_pre_registration records models_under_test, corpus hashes, holdout_set, judge_panel, seed, and temperatures — all five fields — and is called from eval/run.py before the first model call."}
+            {"file": "eval/pre_registration.py", "line": 34, "note": "write_pre_registration records models_under_test, corpus hashes, holdout_set, judge_panel, scoring_sha256, seed, and temperatures — all six fields — and is called from eval/run.py before the first model call."}
           ],
           "fix": null
         },
@@ -31,7 +31,7 @@
           "status": "PARTIAL",
           "severity": "HARDENING",
           "evidence": [
-            {"file": "eval/run.py", "line": 34, "note": "write_pre_registration() is called before the scenario loop (correct order), but no test asserts the file exists on disk at first dispatch — tests/ has no ordering test."}
+            {"file": "eval/run.py", "line": 42, "note": "write_pre_registration() is called before the scenario loop (correct order), but no test asserts the file exists on disk at first dispatch — tests/ has no ordering test."}
           ],
           "fix": "Add a test that dispatches the first model through a stub asserting pre_registration.json already exists."
         },
@@ -55,7 +55,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "scripts/generate_data.py", "line": 21, "note": "assert_author_allowed() is a hard assert called in make_scenario(); a scenario whose author is a contestant fails generation."}
+            {"file": "eval/run.py", "line": 39, "note": "assert_author_allowed() is a hard assert called at generation and for every public scenario at the start of a run; an author who is also a contestant stops both."}
           ],
           "fix": null
         },
@@ -64,7 +64,7 @@
           "status": "PARTIAL",
           "severity": "HARDENING",
           "evidence": [
-            {"file": "scripts/generate_data.py", "line": 17, "note": "assert_author_allowed uses exact-string membership (author not in contestants); it is not family-aware, so a sibling snapshot of the author would slip through. HARDENING here because the author (gen-writer-x) has no contestant siblings."}
+            {"file": "eval/authorship.py", "line": 7, "note": "assert_author_allowed uses exact-string membership (author not in contestants); it is not family-aware, so a sibling snapshot of the author would slip through. HARDENING here because the author (gen-writer-x) has no contestant siblings."}
           ],
           "fix": "Normalize author and contestant ids to a family key before the membership check; add a sibling-snapshot test."
         },
@@ -82,7 +82,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "scripts/generate_data.py", "line": 27, "note": "provenance is stamped 'synthetic' on each scenario and echoed in data/public/scenarios.json; a synthetic corpus needs no scraped-source contamination check (that check is N/A)."}
+            {"file": "scripts/generate_data.py", "line": 22, "note": "provenance is stamped 'synthetic' on each scenario and echoed in data/public/scenarios.json; a synthetic corpus needs no scraped-source contamination check (that check is N/A)."}
           ],
           "fix": null
         },
@@ -91,9 +91,18 @@
           "status": "PARTIAL",
           "severity": "HARDENING",
           "evidence": [
-            {"file": "eval/run.py", "line": 18, "note": "HOLDOUT_DIR is None: the holdout mechanism exists (pre_registration.holdout_block, gitignored holdout path) but no holdout run is executed and no per-model public/holdout/gap row is published. docs/methodology.md describes the gap table as intent only."}
+            {"file": "eval/run.py", "line": 20, "note": "HOLDOUT_DIR is None: the holdout mechanism exists (pre_registration.holdout_block, gitignored holdout path) but no holdout run is executed and no per-model public/holdout/gap row is published. docs/methodology.md describes the gap table as intent only."}
           ],
           "fix": "Wire the holdout run (set HOLDOUT_DIR to a private path), compute the public-vs-holdout gap per model, and publish it."
+        },
+        {
+          "id": "CT6",
+          "status": "PRESENT",
+          "severity": "NONE",
+          "evidence": [
+            {"file": "eval/run.py", "line": 49, "note": "Contestants are sent only sc[\"prompt\"]; ground_truth never enters the call."}
+          ],
+          "fix": null
         }
       ]
     },
@@ -133,7 +142,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 46, "note": "The published leaderboard carries per-model {score, ci_low, ci_high} only; no holdout scenario IDs, text, ground truth, or per-scenario scores reach the published file."}
+            {"file": "eval/aggregate.py", "line": 48, "note": "The published leaderboard carries per-model {score, ci_low, ci_high} only; no holdout scenario IDs, text, ground truth, or per-scenario scores reach the published file."}
           ],
           "fix": null
         },
@@ -142,7 +151,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/run.py", "line": 47, "note": "Scenarios are referenced by id in rows and stubs; no error path or log statement echoes scenario prompt text or ground truth."}
+            {"file": "eval/run.py", "line": 54, "note": "Scenarios are referenced by id in rows and stubs; no error path or log statement echoes scenario prompt text or ground truth."}
           ],
           "fix": null
         }
@@ -157,7 +166,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/scoring.py", "line": 25, "note": "call_judge returns resolved_model and score_transcript persists it per judge; eval/run.py also records resolved_model on each contestant row."}
+            {"file": "eval/scoring.py", "line": 25, "note": "score_transcript persists the served model id for every criterion call of every judge; eval/run.py also records resolved_model on each contestant row."}
           ],
           "fix": null
         },
@@ -217,7 +226,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 25, "note": "bootstrap_ci() runs a fixed-seed (1234) bootstrap and the leaderboard publishes ci_low/ci_high for every model."}
+            {"file": "eval/aggregate.py", "line": 27, "note": "bootstrap_ci() runs a fixed-seed (1234) bootstrap and the leaderboard publishes ci_low/ci_high for every model."}
           ],
           "fix": null
         },
@@ -226,7 +235,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 31, "note": "The bootstrap resamples scenario ids (bootstrap_ci draws from list(scenario_scores.keys())), not correlated per-run rows."}
+            {"file": "eval/aggregate.py", "line": 33, "note": "The bootstrap resamples scenario ids (bootstrap_ci draws from list(scenario_scores.keys())), not correlated per-run rows."}
           ],
           "fix": null
         },
@@ -235,7 +244,7 @@
           "status": "PARTIAL",
           "severity": "HARDENING",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 44, "note": "aggregate() computes a plain per-scenario mean but micro-vs-macro is not stated in docs/methodology.md; the choice is undocumented."}
+            {"file": "eval/aggregate.py", "line": 46, "note": "aggregate() computes a plain per-scenario mean but micro-vs-macro is not stated in docs/methodology.md; the choice is undocumented."}
           ],
           "fix": "State the aggregation level (micro vs macro) in the methodology and confirm the code matches."
         },
@@ -244,7 +253,7 @@
           "status": "N/A",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 46, "note": "No pass@k / pass^k reliability-under-repetition metric is reported."}
+            {"file": "eval/aggregate.py", "line": 48, "note": "No pass@k / pass^k reliability-under-repetition metric is reported."}
           ],
           "fix": null
         },
@@ -253,7 +262,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/run.py", "line": 31, "note": "random.seed(args.seed) is set and the seed is recorded in the pre-registration; README states judge calls are close-but-not-bit-for-bit deterministic (honest caveat)."}
+            {"file": "eval/run.py", "line": 35, "note": "random.seed(args.seed) is set and the seed is recorded in the pre-registration; README states judge calls are close-but-not-bit-for-bit deterministic (honest caveat)."}
           ],
           "fix": null
         },
@@ -262,7 +271,7 @@
           "status": "PARTIAL",
           "severity": "HARDENING",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 46, "note": "CIs are computed but the board is published without rank bands and without a minimum-N gate; multiple-comparison risk is unacknowledged in docs."}
+            {"file": "eval/aggregate.py", "line": 48, "note": "CIs are computed but the board is published without rank bands and without a minimum-N gate; multiple-comparison risk is unacknowledged in docs."}
           ],
           "fix": "Cluster models into rank bands when their CIs overlap and/or gate ranking on a minimum scenario count."
         }
@@ -310,7 +319,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 20, "note": "exclude_non_contestants() drops NULL_AGENT before aggregation, and tests/test_null_agent.py::test_null_agent_excluded_from_board asserts it never reaches the board."}
+            {"file": "eval/run.py", "line": 47, "note": "eval/run.py runs the do-nothing null-agent every cycle and it scores 0; exclude_non_contestants() drops it before aggregation, and tests/test_null_agent.py asserts it never reaches the board."}
           ],
           "fix": null
         },
@@ -319,7 +328,7 @@
           "status": "PRESENT",
           "severity": "NONE",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 20, "note": "exclude_non_contestants() also filters rows where is_holdout is true before the public aggregate is computed."}
+            {"file": "eval/aggregate.py", "line": 22, "note": "exclude_non_contestants() also filters rows where is_holdout is true before the public aggregate is computed."}
           ],
           "fix": null
         },
@@ -328,7 +337,7 @@
           "status": "PARTIAL",
           "severity": "HARDENING",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 20, "note": "Rows carry a config field but exclude_non_contestants does not filter on it; a smoke / non-default run could enter the public aggregate. Noted in a code comment but not enforced."}
+            {"file": "eval/aggregate.py", "line": 22, "note": "Rows carry a config field but exclude_non_contestants does not filter on it; a smoke / non-default run could enter the public aggregate. Noted in a code comment but not enforced."}
           ],
           "fix": "Restrict the public aggregate to config == 'default' at the aggregation entry point."
         },
@@ -346,7 +355,7 @@
           "status": "ABSENT",
           "severity": "HARDENING",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 54, "note": "main() writes the leaderboard with no completeness gate; if a model errored and its rows were missing, a partial board would publish silently."}
+            {"file": "eval/aggregate.py", "line": 59, "note": "main() writes the leaderboard with no completeness gate; if a model errored and its rows were missing, a partial board would publish silently."}
           ],
           "fix": "Add a publish gate reading a failed-model count that blocks or explicitly marks an incomplete board."
         },
@@ -355,7 +364,7 @@
           "status": "PARTIAL",
           "severity": "HARDENING",
           "evidence": [
-            {"file": "eval/aggregate.py", "line": 54, "note": "The board is written to data/results/leaderboard.json, which is NOT gitignored (only data/results/artifacts|transcripts|traces are), so it is committable. But no CI step commits it and no check guards against a future .gitignore entry shadowing the publish path."}
+            {"file": "eval/aggregate.py", "line": 59, "note": "The board is written to data/results/leaderboard.json, which is NOT gitignored (only data/results/artifacts|transcripts|traces are), so it is committable. But no CI step commits it and no check guards against a future .gitignore entry shadowing the publish path."}
           ],
           "fix": "Add a CI check running git check-ignore over the publish paths (fails if any is ignored), and an explicit publish-commit step."
         },

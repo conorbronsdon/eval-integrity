@@ -14,6 +14,18 @@ GAPS = ("ABSENT", "PARTIAL")
 SEVERITIES = ("NONE", "HARDENING", "INVALIDATING")
 VERDICTS = ("publish_ready", "gradable_with_caveats", "not_publish_ready")
 
+# Gaps whose "Severity if gap" rule in methodology/*.md is INVALIDATING with no
+# condition attached. Rules that depend on context stay with the auditor.
+ALWAYS_INVALIDATING = {
+    "PR1": ("ABSENT",), "CT1": GAPS, "CT6": ("ABSENT",), "HO1": ("ABSENT",), "HO2": ("ABSENT",),
+    "HO4": ("ABSENT",), "JV1": ("ABSENT",), "JV2": ("ABSENT",), "RE1": ("ABSENT",),
+    "LB1": ("ABSENT",), "LB2": ("ABSENT",), "LB6": ("ABSENT",),
+}
+# Every benchmark has a run, a corpus, a headline number and an environment.
+NEVER_NA = ("PR1", "PR2", "PR3", "PR4", "ST1", "RE1", "RE3")
+# These apply as soon as a holdout exists, which CT5 PRESENT asserts.
+HOLDOUT_CHECKS = ("HO1", "HO2", "HO3", "HO4", "HO5", "LB2")
+
 
 def unique_object(pairs):
     result = {}
@@ -67,12 +79,16 @@ def check_item(row, where):
     allowed = SEVERITIES[1:] if status in GAPS else ("NONE",)
     if severity not in allowed:
         raise ValueError(f"{key}: severity inconsistent with {status}")
+    if status in ALWAYS_INVALIDATING.get(key, ()) and severity != "INVALIDATING":
+        raise ValueError(f"{key}: {status} is always INVALIDATING under its methodology rule")
+    if status == "N/A" and key in NEVER_NA:
+        raise ValueError(f"{key}: applies to every benchmark; score it instead of N/A")
     if status in GAPS:
         nonempty(row.get("fix"), f"{key}.fix")
     elif row.get("fix") is not None:
         raise ValueError(f"{key}: fix must be null for {status}")
     evidence = row.get("evidence", [])
-    if not isinstance(evidence, list) or (status != "PRESENT" and not evidence):
+    if not isinstance(evidence, list) or not evidence:
         raise ValueError(f"{key}: expected evidence for {status}")
     for source in evidence:
         fields(source, ("file", "note"), ("line",), f"{key}.evidence")
@@ -125,8 +141,10 @@ def validate(data, groups):
         if (dimension["status"], dimension["severity"]) != (status, SEVERITIES[rank]):
             raise ValueError(f"{name}: expected {status} / {SEVERITIES[rank]}")
         worst = max(worst, rank)
-    if all(status == "N/A" for status, _ in checks.values()):
-        raise ValueError("no applicable sub-checks; cannot issue a benchmark verdict")
+    if checks["CT5"][0] == "PRESENT":
+        skipped = [key for key in HOLDOUT_CHECKS if checks[key][0] == "N/A"]
+        if skipped:
+            raise ValueError(f"CT5 says a holdout exists, so {skipped} cannot be N/A")
     if data["verdict"] != VERDICTS[worst]:
         raise ValueError(f"expected verdict {VERDICTS[worst]}")
     return checks
@@ -142,9 +160,7 @@ def verify_evidence(data, root):
     for dimension in data["dimensions"].values():
         for row in dimension["sub_checks"]:
             key = row["id"]
-            if not row.get("evidence"):
-                errors.append(f"{key}: missing evidence")
-            for item in row.get("evidence", []):
+            for item in row["evidence"]:
                 name = item["file"]
                 line = item.get("line")
                 if name.startswith("searched:"):
@@ -213,16 +229,11 @@ def main():
             summary["commit_matches"] = current["audited_commit"].lower() == args.expect_commit.lower()
         if args.evidence_root:
             summary["evidence"] = verify_evidence(current, args.evidence_root)
-        if args.require_ready:
-            missing = [row["id"] for dim in current["dimensions"].values()
-                       for row in dim["sub_checks"] if not row.get("evidence")]
-            if missing:
-                summary["missing_evidence"] = missing
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps(summary, indent=2))
     return int(summary.get("commit_matches") is False or
-               bool(summary.get("mismatches")) or bool(summary.get("missing_evidence")) or
+               bool(summary.get("mismatches")) or
                bool(summary.get("evidence", {}).get("errors")) or
                (args.require_ready and summary["verdict"] != "publish_ready"))
 

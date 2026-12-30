@@ -23,7 +23,7 @@ python -m eval.aggregate                 # CIs, rank bands, gated publish
 ```
 
 Rerun the same command to resume after interruption. With the synthetic
-one-cent per model/scenario rate, setting `ACME_MAX_COST_USD=0.02` on a fresh
+one-cent per attempt rate, setting `ACME_MAX_COST_USD=0.02` on a fresh
 checkout stops before the third call. Remove the limit to complete the run.
 The [methodology](docs/methodology.md) explains the archived results, null
 statistics and how the aggregate-only private comparison works.
@@ -35,7 +35,7 @@ bit-for-bit — stated in `docs/methodology.md`.
 ## Integrity at a glance
 
 - Pre-registration pins models, a **canonical whole-corpus sha256**, the judge
-  panel, seeds, and temperatures before the first call, and a test asserts the
+  panel, scoring code, seeds, and temperatures before the first call, and a test asserts the
   write-before-run ordering.
 - The author of a scenario can never be a contestant — a **family-aware** guard
   enforces it in code.

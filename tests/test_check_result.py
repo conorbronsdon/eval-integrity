@@ -28,21 +28,22 @@ class ResultTests(unittest.TestCase):
             for dim in result["dimensions"].values():
                 dim["sub_checks"].reverse()
             result["date"] = "2026-12-01"
-            self.assertEqual(check.report(result, key)["matched"], 36)
+            self.assertEqual(check.report(result, key)["matched"], 37)
 
     def test_same_verdict_can_hide_misclassification(self):
         for row in self.actual["dimensions"]["judge-validity"]["sub_checks"]:
-            if row["status"] == "PARTIAL":
+            if row["id"] == "JV4":
                 row["status"] = "ABSENT"
                 changed = row["id"]
                 break
         result = check.report(self.actual, self.expected)
         self.assertEqual(list(result["mismatches"]), [changed])
-        self.assertEqual(result["matched"], 35)
+        self.assertEqual(result["matched"], 36)
 
     def test_coverage_and_rollup_errors(self):
         for mutation in ("duplicate", "missing", "unexpected", "severity", "dimension",
-                         "verdict", "date", "line", "missing-evidence", "missing-fix"):
+                         "verdict", "date", "line", "missing-evidence",
+                         "present-without-evidence", "missing-fix"):
             with self.subTest(mutation=mutation):
                 data = deepcopy(self.actual)
                 dim = data["dimensions"]["pre-registration"]
@@ -65,6 +66,9 @@ class ResultTests(unittest.TestCase):
                     items[0]["evidence"][0]["line"] = True
                 elif mutation == "missing-evidence":
                     items[1]["evidence"] = []
+                elif mutation == "present-without-evidence":
+                    self.assertEqual(items[0]["status"], "PRESENT")
+                    items[0]["evidence"] = []
                 else:
                     items[1]["fix"] = " "
                 with self.assertRaises(ValueError):
@@ -121,11 +125,11 @@ class ResultTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "result.json"
             path.write_text(json.dumps(data))
-            for args in (["--require-ready"], ["--evidence-root", key.parent]):
+            for args in ([], ["--require-ready"], ["--evidence-root", key.parent]):
                 run = subprocess.run([sys.executable, ROOT / "scripts/check_result.py", path, *args],
                                      text=True, capture_output=True)
-                self.assertEqual(run.returncode, 1, run.stderr)
-                self.assertIn("PR1", run.stdout)
+                self.assertEqual(run.returncode, 2, run.stdout)
+                self.assertIn("PR1", run.stderr)
 
     def test_all_inapplicable_is_not_ready(self):
         data = deepcopy(self.actual)
@@ -134,8 +138,55 @@ class ResultTests(unittest.TestCase):
             for row in dim["sub_checks"]:
                 row.update(status="N/A", severity="NONE", fix=None)
         data["verdict"] = "publish_ready"
-        with self.assertRaisesRegex(ValueError, "no applicable"):
+        with self.assertRaisesRegex(ValueError, "PR1: applies to every"):
             check.report(data)
+
+    def rescore(self, data):
+        """Recompute roll-ups and the verdict, as a self-consistent audit would."""
+        worst = 0
+        for dim in data["dimensions"].values():
+            rank = max(check.SEVERITIES.index(row["severity"]) for row in dim["sub_checks"])
+            dim.update(status=check.rollup(dim["sub_checks"]), severity=check.SEVERITIES[rank])
+            worst = max(worst, rank)
+        data["verdict"] = check.VERDICTS[worst]
+
+    def test_invalidating_gaps_cannot_be_downgraded(self):
+        weak = check.load(ROOT / "fixtures/weak-benchmark/expected-result.json")
+        ready = check.load(ROOT / "fixtures/publish-ready-benchmark/expected-result.json")
+        for data in (weak, ready):
+            for dim in data["dimensions"].values():
+                for row in dim["sub_checks"]:
+                    if row["severity"] == "INVALIDATING":
+                        row["severity"] = "HARDENING"
+        self.rescore(weak)
+        self.assertEqual(weak["verdict"], "gradable_with_caveats")
+        with self.assertRaisesRegex(ValueError, "always INVALIDATING"):
+            check.report(weak)
+        for key, statuses in check.ALWAYS_INVALIDATING.items():
+            for status in statuses:
+                with self.subTest(key=key, status=status):
+                    data = deepcopy(ready)
+                    row = next(r for d in data["dimensions"].values()
+                               for r in d["sub_checks"] if r["id"] == key)
+                    row.update(status=status, severity="HARDENING", fix="fix it")
+                    self.rescore(data)
+                    with self.assertRaisesRegex(ValueError, f"{key}: .*always INVALIDATING"):
+                        check.report(data)
+                    row["severity"] = "INVALIDATING"
+                    self.rescore(data)
+                    self.assertEqual(check.report(data)["verdict"], "not_publish_ready")
+
+    def test_na_cannot_hide_checks_that_apply(self):
+        ready = check.load(ROOT / "fixtures/publish-ready-benchmark/expected-result.json")
+        for key in check.NEVER_NA + check.HOLDOUT_CHECKS:
+            with self.subTest(key=key):
+                data = deepcopy(ready)
+                row = next(r for d in data["dimensions"].values()
+                           for r in d["sub_checks"] if r["id"] == key)
+                row.update(status="N/A", severity="NONE")
+                self.rescore(data)
+                with self.assertRaisesRegex(ValueError, key):
+                    check.report(data)
 
     def test_release_gate_is_bound_to_full_audited_revision(self):
         key = ROOT / "fixtures/publish-ready-benchmark/expected-result.json"

@@ -19,7 +19,7 @@ class Checkpoint:
         self.directory = RESULTS / "runs" / registration["run_id"]
         self.path = self.directory / "checkpoint.json"
         self.data = (json.loads(self.path.read_text()) if self.path.exists()
-                     else {"charged": 0, "rows": [], "private_means": {}})
+                     else {"charged": 0, "rows": [], "private_means": {}, "private_judges": {}})
         try:
             self.budget = Decimal(os.environ.get("ACME_MAX_COST_USD", "50"))
         except InvalidOperation:
@@ -28,7 +28,7 @@ class Checkpoint:
             raise SystemExit("ACME_MAX_COST_USD must be finite and nonnegative")
 
     def reserve(self, count=1):
-        # The fixture models one cent per model/scenario including judging.
+        # The fixture models one cent per attempt including judging.
         # Charge before calling so an interrupted batch cannot reset its spend.
         total = self.data["charged"] + count
         if Decimal(total) / 100 > self.budget:
