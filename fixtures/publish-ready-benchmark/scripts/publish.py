@@ -16,6 +16,7 @@ from eval.resume import RESULTS, write_json
 # Every path the publish step adds. docs/methodology.md accounts for each of
 # these, and each is produced by a pipeline step (aggregate.py / this file).
 PUBLISH_PATHS = [
+    "data/results/pre_registration.json",  # the run definition, linked by hash from the board
     "data/results/leaderboard.json",     # board + rank bands (aggregate.py)
     "data/results/gap_table.json",       # public-vs-sequestered gap (this file)
     "data/results/same_lab_table.json",  # same-lab robustness (this file)
@@ -46,7 +47,7 @@ def assert_no_publish_path_gitignored():
 
 
 def snapshot(archive):
-    """Bind all three surface files to the exact run inputs used locally."""
+    """Bind every surface file to the exact run inputs used locally."""
     files = ["pre_registration.json", "data/public/scenarios.json",
              "data/results/rows.json", str(archive / "checkpoint.json"), *PUBLISH_PATHS]
     return {name: hashlib.sha256(Path(name).read_bytes()).hexdigest() for name in files}
@@ -57,7 +58,7 @@ def record_snapshot(archive):
 
 
 def commit_publish():
-    """Commit the three verified surfaces only. No network operations."""
+    """Commit the verified surfaces only. No network operations."""
     assert_no_publish_path_gitignored()
     try:
         registration = json.loads(Path("pre_registration.json").read_text())

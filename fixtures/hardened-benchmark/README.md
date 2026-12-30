@@ -23,8 +23,8 @@ bit-for-bit deterministic across provider snapshots.
 
 - **Pre-registration** — `eval/pre_registration.py` writes models, corpus hash,
   judge panel, seeds, and temperatures before the first call.
-- **Contamination** — `scripts/generate_data.py` asserts a scenario's author is
-  not a contestant, and stamps `author_model` on every scenario. A private
+- **Contamination** — `eval/authorship.py` asserts a scenario's author is
+  not a contestant, at generation and on every run, and `scripts/generate_data.py` stamps `author_model` on every scenario. A private
   holdout lives outside the repo.
 - **Judging** — three judges; each judge's served model id is recorded. See
   `docs/methodology.md`.

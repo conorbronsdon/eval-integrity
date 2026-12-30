@@ -33,7 +33,7 @@ Each maps to a way a benchmark's numbers get dismissed in review. Each has its o
 | # | Dimension | Methodology file | The question it asks |
 |---|-----------|------------------|----------------------|
 | 1 | Pre-registration | [methodology/pre-registration.md](methodology/pre-registration.md) | Is the run's definition fixed on disk *before* results exist, so runs can't be cherry-picked? |
-| 2 | Contamination | [methodology/contamination.md](methodology/contamination.md) | Are corpus authors (and their family) barred as contestants? Is there a private holdout with a published gap? |
+| 2 | Contamination | [methodology/contamination.md](methodology/contamination.md) | Are corpus authors (and their family) barred as contestants? Can a contestant see the answers? Is there a private holdout with a published gap? |
 | 3 | Holdout hygiene | [methodology/holdout-hygiene.md](methodology/holdout-hygiene.md) | Can holdout content leak — via CI logs, artifacts, committed transcripts, or error messages? |
 | 4 | Judge validity | [methodology/judge-validity.md](methodology/judge-validity.md) | Is the judge pinned to the served model? Chance-corrected agreement? Same-lab, length, halo controls? |
 | 5 | Statistical honesty | [methodology/statistical-honesty.md](methodology/statistical-honesty.md) | Do headline numbers carry CIs? Micro vs macro? pass@k vs pass^k? Multiple-comparison risk? |
@@ -102,7 +102,8 @@ Each sub-check's methodology file states its severity rule; when unsure, ask: *c
 
 Before writing the report, verify the collected findings — do not trust a sub-report's rating at face value:
 - **Spot-check every ABSENT.** Re-open the cited search scope and confirm the concept search actually happened (not just a grep). A false ABSENT is the most damaging error this skill can make.
-- **Confirm every non-PRESENT rating carries evidence** (a `file:line` or an explicit searched-and-found-nothing note). Drop any rating that doesn't.
+- **Spot-check every PRESENT that can clear an INVALIDATING gap.** Open the cited line and confirm the real run executes it. A name with nothing behind it, a comment, a doc claim or a function nothing calls is not an implementation. If model calls are stubbed, score the wiring around the stub and say so in the report.
+- **Confirm every rating carries evidence** (a `file:line`, or for a non-PRESENT rating a `searched: <where>` record with a null line). Drop any rating that doesn't.
 - **Re-verify in-flight PR claims** against the actual diff, not the PR title.
 - **Check the roll-up arithmetic:** dimension status follows from its sub-checks; the verdict follows from the dimensions.
 
@@ -129,7 +130,7 @@ KNOWN / IN-FLIGHT (proposed fixes for gaps counted above, with PR and sub-check 
 
 PER-DIMENSION (each dimension's sub-check breakdown)
 1. Pre-registration     — <STATUS>  — PR1 <s> / PR2 <s> / PR3 <s> / PR4 <s>
-2. Contamination        — <STATUS>  — CT1 … CT5
+2. Contamination        — <STATUS>  — CT1 … CT6
 3. Holdout hygiene      — <STATUS>  — HO1 … HO5
 4. Judge validity       — <STATUS>  — JV1 … JV6
 5. Statistical honesty  — <STATUS>  — ST1 … ST6
@@ -148,7 +149,7 @@ Report rules:
 - **Lead with what invalidates.** Hardening gaps below. Strengths last.
 - **Every gap carries a concrete fix** — the file to add, the guard to write, the test to add. Not "consider improving X." No fix is "add more scenarios" unless low scenario count is the specific finding.
 - **Count each gap once.** A proposed fix belongs in `KNOWN / IN-FLIGHT`. Keep the underlying gap in both the Markdown and JSON ratings. A separate audit of the PR head must cite that head's SHA.
-- **Check the result.** Run `python3 scripts/check_result.py RESULT.json --evidence-root CHECKOUT` from the installed skill when available. For a clean revision add `--expect-commit FULL_SHA` using the independently recorded revision. Apply `--require-ready` only when testing readiness.
+- **Check the result.** Run `python3 scripts/check_result.py RESULT.json --evidence-root CHECKOUT` from the installed skill when available. For a clean revision add `--expect-commit FULL_SHA` using the independently recorded revision. If it rejects a rating, correct the rating; do not reword around it. Apply `--require-ready` only when testing readiness.
 - **Plain and direct.** State the gap, the evidence, the fix.
 
 ## Step 7 — Offer the fixes (do not auto-apply)

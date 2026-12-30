@@ -1,7 +1,7 @@
 """Pre-registration writer (synthetic fixture).
 
 Writes the run definition to disk BEFORE the eval loop starts. Records models,
-corpus hash, judge panel, seeds, and temperatures. Deliberately half-built: the
+corpus hash, judge panel, scoring code, seeds, and temperatures. Deliberately half-built: the
 corpus hash is per-file, not a canonical whole-corpus hash, and no test guards
 the write-before-run ordering.
 """
@@ -39,6 +39,10 @@ def write_pre_registration(models, corpus_dir, holdout_dir, seed, path):
         "corpus_file_hashes": per_file_hashes(corpus_dir),
         "holdout_set": holdout_block(holdout_dir) if holdout_dir else None,
         "judge_panel": JUDGE_PANEL,
+        "scoring_sha256": {
+            name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
+            for name in ("scoring.py", "aggregate.py")
+        },
         "seed": seed,
         "temperatures": TEMPERATURES,
     }

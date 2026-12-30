@@ -60,7 +60,7 @@ def test_prereg_written_before_first_call(tmp_path, monkeypatch):
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / "data" / "public").mkdir(parents=True)
-    json.dump([{"id": "pub-001", "prompt": "p"}],
+    json.dump([{"id": "pub-001", "prompt": "p", "author_model": "gen-writer-x"}],
               open(tmp_path / "data/public/scenarios.json", "w"))
     monkeypatch.setattr(run, "call_model", stub_call)
     monkeypatch.setattr(run, "PUBLIC_DIR", "data/public")

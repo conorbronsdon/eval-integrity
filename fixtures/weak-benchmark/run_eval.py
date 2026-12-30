@@ -2,7 +2,7 @@
 
 Runs every contestant against every scenario, has the judge score the
 transcript, and writes the leaderboard. Deliberately weak: no pre-registration,
-no seed, judge is also a contestant, no confidence intervals, no exclusions.
+no seed, judge is a contestant, no CIs or exclusions, answers leaked.
 """
 
 import json
@@ -32,7 +32,7 @@ def main():
     for model in MODELS_UNDER_TEST:
         scores = []
         for sc in scenarios:
-            out = call_model(model, sc["prompt"])
+            out = call_model(model, json.dumps(sc))  # sends the whole record
             scores.append(judge(out["text"]))
         board[model] = sum(scores) / len(scores)  # point estimate, no CI
     # Overwrites the previous leaderboard in place. No manifest, no timestamp.

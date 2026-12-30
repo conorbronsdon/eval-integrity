@@ -1,7 +1,7 @@
 """Pre-registration writer (synthetic fixture, publish-ready).
 
 Writes the run definition BEFORE the eval loop. Uses a CANONICAL whole-corpus
-sha256 (sorted, serialized set), records all five fields, and represents the
+sha256 (sorted, serialized set), pins the scoring code, and represents the
 sequestered split (this project's name for the holdout) as hash + count only.
 """
 
@@ -11,10 +11,16 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from eval.scoring import JUDGE_PANEL, RUBRIC_CRITERIA
+from eval.scoring import JUDGE_PANEL, REPEATS, RUBRIC_CRITERIA, TEMPERATURES
 from eval.resume import write_json
 
-TEMPERATURES = {"contestant": 0.0, "judge": 0.0}
+SCORING_FILES = ("run.py", "scoring.py", "aggregate.py")
+
+
+def scoring_rule_hash():
+    # The code that turns answers into published numbers. Editing it makes a new run.
+    code = b"\0".join((Path(__file__).parent / name).read_bytes() for name in SCORING_FILES)
+    return hashlib.sha256(code).hexdigest()
 
 
 def canonical_corpus_hash(scenarios):
@@ -40,6 +46,8 @@ def write_pre_registration(models, public_scenarios, split_dir, seed, path):
         "corpus_sha256": canonical_corpus_hash(public_scenarios),
         "sequestered_split": sequestered_block(split_dir) if split_dir else None,
         "judge_panel": JUDGE_PANEL,
+        "scoring_sha256": scoring_rule_hash(),
+        "repeats": REPEATS,
         "seed": seed,
         "temperatures": TEMPERATURES,
         # Append-only correction policy: see docs/methodology.md. Runs are never

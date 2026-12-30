@@ -10,7 +10,9 @@ import json
 import random
 from collections import defaultdict
 
-NULL_AGENT = "null-agent"        # deterministic do-nothing baseline, excluded
+from eval.run import NULL_AGENT
+from eval.scoring import agreement_within_02
+
 BOOTSTRAP_SEED = 1234
 BOOTSTRAP_B = 2000
 
@@ -51,7 +53,10 @@ def main():
     rows = json.load(open("data/results/rows.json"))
     board = aggregate(rows)
     # No completeness gate: publishes even if a model is missing.
-    json.dump(board, open("data/results/leaderboard.json", "w"), indent=2)
+    judge_means = [[j["mean"] for j in r["scores"].values()]
+                   for r in exclude_non_contestants(rows)]
+    out = {"leaderboard": board, "judge_agreement_within_0.2": agreement_within_02(judge_means)}
+    json.dump(out, open("data/results/leaderboard.json", "w"), indent=2)
 
 
 if __name__ == "__main__":

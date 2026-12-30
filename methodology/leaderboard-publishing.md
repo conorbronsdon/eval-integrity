@@ -14,7 +14,7 @@
 **Checks:** there is a deterministic do-nothing agent (empty/refusal/echo responses) proving a trivial agent scores near zero on both the judges and any deterministic checks — and it is kept out of the published leaderboard. The null agent is the floor calibration; a mid-board null agent means the metric rewards nothing, and a null agent on the public board is just noise.
 **Satisfies (PRESENT):** a null-agent provider run each cycle and dropped at the aggregation entry point, with its low score verifiable — cite the provider and the exclusion.
 **PARTIAL:** a null agent exists but is not run regularly, or is run but manually removed from the board rather than excluded in code.
-**ABSENT:** no null-agent baseline at all.
+**ABSENT:** no null agent is ever run. A name constant, an exclusion filter or a hand-written test row without an agent behind it is still ABSENT.
 **Grep starting points:** `rg -ni "null.?agent|do.?nothing|baseline|echo.?agent|refusal.?agent|floor"`.
 **Severity if gap:** no null-agent baseline is INVALIDATING for any "the metric measures real capability" / gameability claim. A null agent that reaches the public board (not excluded) is INVALIDATING.
 **Fix:** add a deterministic null-agent provider, run it each cycle, exclude it at the single aggregation entry point, and check its score stays near the floor.

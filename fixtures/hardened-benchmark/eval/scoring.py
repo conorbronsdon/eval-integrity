@@ -12,7 +12,7 @@ JUDGE_PANEL = ["neutral-judge-a", "neutral-judge-b", "neutral-judge-c"]
 
 def call_judge(judge_model, transcript, criterion):
     # Stub: returns a per-criterion score and the served judge model id.
-    return {"score": 0.7, "resolved_model": f"{judge_model}-2026-07"}
+    return {"score": 0.7 if transcript.strip() else 0.0, "resolved_model": f"{judge_model}-2026-07"}
 
 
 def score_transcript(transcript):
@@ -22,7 +22,7 @@ def score_transcript(transcript):
         # aggregate atomic criteria into this judge's score AFTER independent scoring
         per_judge[judge_model] = {
             "criteria": {c: r["score"] for c, r in criteria.items()},
-            "resolved_model": criteria[RUBRIC_CRITERIA[0]]["resolved_model"],
+            "resolved_models": {c: r["resolved_model"] for c, r in criteria.items()},
             "mean": sum(r["score"] for r in criteria.values()) / len(criteria),
         }
     means = [j["mean"] for j in per_judge.values()]

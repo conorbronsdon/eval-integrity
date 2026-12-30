@@ -36,12 +36,12 @@ def test_budget_is_reserved_before_calls_and_restarts(project, monkeypatch):
             run.main()
         assert stub.call_count == expected
         assert not Path("data/results/rows.json").exists()
-    monkeypatch.setenv("ACME_MAX_COST_USD", "0.09")
+    monkeypatch.setenv("ACME_MAX_COST_USD", "0.24")
     run.main()
     before = read("data/results/rows.json")
-    assert len(before) == 9
+    assert len(before) == 24
     run.main()
-    assert stub.call_count == 9
+    assert stub.call_count == 24
     assert read("data/results/rows.json") == before
 
 
@@ -59,9 +59,9 @@ def test_crash_retains_completed_scores(project, monkeypatch):
     with pytest.raises(RuntimeError):
         run.main()
     run.main()
-    assert len(calls) == 10
+    assert len(calls) == 25
     assert calls[2] == calls[3]
-    assert len(read("data/results/rows.json")) == 9
+    assert len(read("data/results/rows.json")) == 24
 
 
 def test_new_seed_keeps_prior_archive_and_blocks_stale_rows(project, monkeypatch):
@@ -74,7 +74,7 @@ def test_new_seed_keeps_prior_archive_and_blocks_stale_rows(project, monkeypatch
         run.main()
     assert read("pre_registration.json")["run_id"] != original["run_id"]
     assert read(history / "pre_registration.json") == original
-    assert len(read(history / "rows.json")) == 9
+    assert len(read(history / "rows.json")) == 24
     with pytest.raises(SystemExit, match="different run"):
         aggregate.main()
 
@@ -94,11 +94,37 @@ def test_public_surfaces_and_incomplete_panel(project):
         aggregate.main()
 
 
+def test_null_agent_runs_at_the_floor_and_stays_off_the_board(project, monkeypatch):
+    run.main()
+    rows = read("data/results/rows.json")
+    assert {r["score"] for r in rows if r["model"] == run.NULL_AGENT} == {0}
+    aggregate.main()
+    assert run.NULL_AGENT not in Path("data/results/leaderboard.json").read_text()
+    monkeypatch.setattr(aggregate, "NULL_AGENT_CEILING", -1)
+    with pytest.raises(SystemExit, match="floor"):
+        aggregate.main()
+
+
+def test_scoring_change_after_registration_blocks_publication(project, monkeypatch):
+    run.main()
+    monkeypatch.setattr(aggregate, "scoring_rule_hash", lambda: "edited")
+    with pytest.raises(SystemExit, match="scoring rule changed"):
+        aggregate.main()
+
+
+def test_board_links_its_published_registration(project):
+    import hashlib
+    run.main()
+    aggregate.main()
+    link = read("data/results/leaderboard.json")["pre_registration"]
+    assert hashlib.sha256(Path(link["path"]).read_bytes()).hexdigest() == link["sha256"]
+
+
 def test_sequestered_data_stays_out_of_results(project, monkeypatch):
     private = project.parent / "private"
     private.mkdir()
     (private / "scenarios.json").write_text(json.dumps([
-        {"id": "hidden-id", "prompt": "hidden-prompt"}]))
+        {"id": "hidden-id", "prompt": "hidden-prompt", "author_model": "gen-writer-x"}]))
     monkeypatch.setattr(run, "SEQUESTERED_DIR", str(private))
     run.main()
     aggregate.main()
@@ -113,6 +139,12 @@ def test_scenario_repeats_have_equal_weight():
             for sid, score in [("a", 0.1), ("a", 0.9), ("b", 1.0)]]
     assert aggregate.aggregate(rows)["m"]["score"] == 0.75
     assert aggregate.aggregate(rows) == aggregate.aggregate(rows[::-1])
+
+
+def test_pass_hat_needs_every_attempt_to_succeed():
+    rows = [dict(model="m", scenario_id=sid, score=score)
+            for sid, score in [("a", 0.9), ("a", 0.9), ("b", 0.9), ("b", 0.1)]]
+    assert aggregate.aggregate(rows)["m"]["pass_hat_2"] == 0.5
 
 
 def test_alpha_uses_observations_not_python_object_identity():
@@ -203,11 +235,23 @@ def test_runner_rows_cannot_be_reweighted_or_substituted(project):
         aggregate.main()
 
 
+def test_run_refuses_a_contestant_authored_scenario(project):
+    path = Path("data/public/scenarios.json")
+    corpus = read(path)
+    corpus[0]["author_model"] = "rival-large"
+    path.write_text(json.dumps(corpus))
+    with pytest.raises(ValueError, match="contestant"):
+        run.main()
+    assert not Path("pre_registration.json").exists()
+
+
 def test_author_family_guard():
-    from scripts.generate_data import assert_author_allowed
+    from eval.authorship import assert_author_allowed
     assert_author_allowed("separate-model", ["acme-tool-1-0301"])
     with pytest.raises(ValueError, match="contestant"):
         assert_author_allowed("acme-tool-1-0613", ["acme-tool-1-0301"])
+    with pytest.raises(ValueError, match="contestant"):
+        assert_author_allowed("rival-large", ["rival-mini"])
     for suffix in ["0613", "2026-07", "2026-07-11", "20260711"]:
         with pytest.raises(ValueError, match="contestant"):
             assert_author_allowed(f"rival-mini-{suffix}", ["rival-mini"])

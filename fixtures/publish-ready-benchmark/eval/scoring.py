@@ -11,17 +11,24 @@ JUDGE_PANEL = ["acme-judge-1", "neutral-judge-b", "neutral-judge-c"]
 # exactly why the same-lab recompute below exists.
 
 
-def call_judge(judge_model, transcript, criterion):
-    return {"score": 0.7, "resolved_model": f"{judge_model}-2026-07"}
+TEMPERATURES = {"contestant": 0.0, "judge": 0.0}
+REPEATS = 2              # independent attempts per model and scenario
+SUCCESS_THRESHOLD = 0.5  # an attempt at or above this succeeds, for pass^k
 
 
-def score_transcript(transcript):
+def call_judge(judge_model, transcript, criterion, scenario, temperature):
+    # Stub. A real judge grades against scenario["prompt"] and ["ground_truth"].
+    return {"score": 0.7 if transcript.strip() else 0.0, "resolved_model": f"{judge_model}-2026-07"}
+
+
+def score_transcript(transcript, scenario):
     per_judge = {}
     for jm in JUDGE_PANEL:
-        criteria = {c: call_judge(jm, transcript, c) for c in RUBRIC_CRITERIA}
+        criteria = {c: call_judge(jm, transcript, c, scenario, TEMPERATURES["judge"])
+                    for c in RUBRIC_CRITERIA}
         per_judge[jm] = {
             "criteria": {c: r["score"] for c, r in criteria.items()},
-            "resolved_model": criteria[RUBRIC_CRITERIA[0]]["resolved_model"],
+            "resolved_models": {c: r["resolved_model"] for c, r in criteria.items()},
             "mean": sum(r["score"] for r in criteria.values()) / len(criteria),
         }
     means = [j["mean"] for j in per_judge.values()]

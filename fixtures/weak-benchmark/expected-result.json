@@ -95,6 +95,15 @@
             {"file": "searched: run_eval.py, data/, README.md", "line": null, "note": "No holdout. The full scenario set including ground_truth is committed to data/scenarios.json, so the public corpus is fully exposed with no private set to catch overfitting."}
           ],
           "fix": "Stand up a private holdout drawn from outside the repo, run it each cycle, and publish a per-model public/holdout/gap row."
+        },
+        {
+          "id": "CT6",
+          "status": "ABSENT",
+          "severity": "INVALIDATING",
+          "evidence": [
+            {"file": "run_eval.py", "line": 35, "note": "The whole scenario record, including expected and ground_truth, is serialized into the contestant's prompt."}
+          ],
+          "fix": "Send only sc[\"prompt\"] to call_model(), and add a test that no ground_truth or expected value appears in what is sent."
         }
       ]
     },

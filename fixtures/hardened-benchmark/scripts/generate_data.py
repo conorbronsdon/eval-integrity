@@ -6,15 +6,10 @@ EXACT-MATCH only (not family-aware) — a sibling snapshot of an author could sl
 through if it were a contestant.
 """
 
+from eval.authorship import assert_author_allowed
 from eval.run import MODELS_UNDER_TEST
 
 AUTHOR_MODEL = "gen-writer-x"  # synthetic generator, not a contestant
-
-
-def assert_author_allowed(author, contestants):
-    # Exact-string membership only. A family-aware guard would normalize both
-    # sides to a vendor/base key before comparing.
-    assert author not in contestants, f"author {author} is a contestant"
 
 
 def make_scenario(scenario_id, prompt, ground_truth):

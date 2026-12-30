@@ -8,8 +8,8 @@ data/results/.checkpoint.json
 # The sequestered split lives OUTSIDE the repo; this guards an accidental sync.
 data/sequestered/
 
-# NOTE: the published surfaces (leaderboard.json, gap_table.json,
-# same_lab_table.json) are deliberately NOT ignored — the publish step commits
+# NOTE: the published surfaces (pre_registration.json,
+# leaderboard.json, gap_table.json, same_lab_table.json under data/results/) are deliberately NOT ignored — the publish step commits
 # them, and tests/test_integrity.py::test_no_publish_path_gitignored enforces it.
 
 __pycache__/
@@ -18,4 +18,4 @@ __pycache__/
 # Local pre-registration history and restart state. Publish only summary files.
 data/results/runs/
 data/results/rows.json
-pre_registration.json
+/pre_registration.json
